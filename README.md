@@ -2,7 +2,7 @@
 
 Proyek Tugas Besar Deep Learning untuk **Segmentasi Semantik Citra Satelit Deteksi Tanah Longsor (*Landslide Detection*)** berbasis dataset benchmark **Landslide4Sense** (*Ghorbanzadeh et al., 2022, IEEE TGRS — Scopus Q1*).
 
-Proyek ini dirancang dengan **arsitektur Hybrid Modular** (`src/` + `configs/` + `notebooks/Train_Colab.ipynb` + `app/streamlit_app.py` + `hf_space/`) sehingga kode training di Google Colab T4 dan aplikasi web di **Hugging Face Spaces (Streamlit)** berbagi pipeline model dan preprocessing yang 100% identik.
+Proyek ini dirancang dengan **arsitektur Hybrid Modular** (`src/` + `configs/` + `notebooks/Train_Colab.ipynb` + `app/streamlit_app.py`) sehingga kode training di Google Colab T4 dan aplikasi web di **Streamlit Community Cloud** berbagi pipeline model dan preprocessing yang 100% identik.
 
 ---
 
@@ -27,19 +27,19 @@ Proyek ini dirancang dengan **arsitektur Hybrid Modular** (`src/` + `configs/` +
    - **Test-Time Augmentation (TTA)**: `d4_4x` & `d4_8x` dihedral ensemble.
    - **Threshold Tuning** pada `ValidData` (dikunci saat menguji `TestData` 800 patch).
    - **Peta Analisis Error Spasial** (**TP = Hijau, FP = Merah, FN = Kuning**), **Probability Heatmap**, **Diagnostik Multi-Band 6-Panel**, dan **Kurva Sensitivitas Threshold**.
-5. **Aplikasi Web Streamlit siap Hugging Face Spaces (`app/streamlit_app.py` + `hf_space/`)**:
-   - Inferensi multi-model, toggle TTA, estimasi luas longsor otomatis ($\text{m}^2$ & Hektare), mode perbandingan 2 model berdampingan, dan galeri benchmark.
+5. **Aplikasi Web Streamlit (`app/streamlit_app.py`)**:
+   - UI observasi bumi bebas AI-slop, dilengkapi 2 sampel demo bawaan (`samples/`), inferensi multi-model, toggle TTA, estimasi luas longsor otomatis ($\text{m}^2$ & Hektare), mode perbandingan 2 model berdampingan, dan galeri benchmark.
 
 ---
 
 ## 📂 Struktur Proyek
 
 ```text
-Project Script/
+Landslide4u/
 ├── .streamlit/
 │   └── config.toml                         # Tema UI Streamlit
 ├── app/
-│   └── streamlit_app.py                    # Web App interaktif (siap Hugging Face Spaces)
+│   └── streamlit_app.py                    # Web App interaktif (siap Streamlit Cloud)
 ├── configs/
 │   ├── e1_unet.yaml                        # U-Net (14 ch, 80 epochs)
 │   ├── e2_resunet.yaml                     # ResU-Net (14 ch, 80 epochs)
@@ -50,12 +50,9 @@ Project Script/
 │   ├── e7_torchgeo_ssl4eo_spectral17.yaml  # TorchGeo SSL4EO + 17 ch (60 epochs)
 │   ├── a1_resunet_12ch.yaml                # Ablasi: 12 kanal optik tanpa DEM & Slope
 │   └── a2_resunet_bce.yaml                 # Ablasi: 14 kanal BCE-only tanpa Dice Loss
-├── hf_space/
-│   ├── README.md                           # Header YAML Hugging Face Spaces (sdk: streamlit)
-│   ├── requirements.txt                    # Dependensi CPU optimal 16 GB RAM HF Spaces
-│   └── DEPLOY_GUIDE.md                     # Panduan deploy langkah-demi-langkah ke HF Spaces
 ├── notebooks/
-│   └── Train_Colab.ipynb                   # Notebook Colab ringkas dengan Drive cache & auto-resume
+│   └── Train_Colab.ipynb                   # Notebook Colab (auto-clone GitHub + Drive cache & auto-resume)
+├── samples/                                # 2 patch demo .h5 bawaan untuk Streamlit Cloud
 ├── src/
 │   ├── models/
 │   │   ├── __init__.py                     # Factory 4 keluarga model
@@ -72,7 +69,8 @@ Project Script/
 │   └── run_experiments.py                  # Multi-model & multi-seed benchmark runner
 ├── tests/
 │   └── sanity_check.py                     # 7 rangkaian uji verifikasi lengkap
-├── requirements.txt
+├── requirements.txt                        # Dependensi ringan CPU untuk Streamlit Community Cloud
+├── requirements-train.txt                  # Dependensi lengkap untuk training (termasuk TorchGeo)
 └── README.md
 ```
 
@@ -86,14 +84,17 @@ py -3.10 tests/sanity_check.py
 ```
 
 ### 2. Training Penuh di Google Colab (GPU T4 + Google Drive Permanen)
-1. Unggah folder `src/` dan `configs/` ke Google Drive pada path `MyDrive/Landslide4Sense_Project/`.
-2. Buka `notebooks/Train_Colab.ipynb` di Google Colab (aktifkan **Runtime → T4 GPU**).
-3. Jalankan sel 1–8 secara berurutan. File `.zip` hanya diunduh sekali ke Drive; semua model, `history.csv`, grafik, dan peta error tersimpan otomatis di `MyDrive/Landslide4Sense_Project/outputs/`.
+1. Buka **[colab.research.google.com](https://colab.research.google.com)** → tab **GitHub** → masukkan **`ahmaddidan/Landslide4u`** → buka `notebooks/Train_Colab.ipynb`.
+2. Aktifkan **Runtime → Change runtime type → T4 GPU**.
+3. Jalankan sel 1–8 secara berurutan. Kode otomatis ditarik dari GitHub, dataset `.zip` hanya diunduh 1 kali ke `MyDrive/Landslide4Sense_Project/zips/`, dan seluruh checkpoint (`best_model.pt`, `latest_checkpoint.pt`), `history.csv`, grafik, serta peta error tersimpan otomatis di `MyDrive/Landslide4Sense_Project/outputs/`.
 
 ### 3. Menjalankan Web App Streamlit Lokal
 ```bash
 py -3.10 -m streamlit run app/streamlit_app.py
 ```
 
-### 4. Deploy ke Hugging Face Spaces
-Ikuti panduan singkat di [hf_space/DEPLOY_GUIDE.md](hf_space/DEPLOY_GUIDE.md).
+### 4. Deploy Gratis ke Streamlit Community Cloud
+1. Buka **[share.streamlit.io](https://share.streamlit.io)** dan login dengan akun GitHub Anda.
+2. Klik **Create app**, pilih Repository **`ahmaddidan/Landslide4u`**, Branch **`main`**, Main file path **`app/streamlit_app.py`**.
+3. *(Opsional)* Untuk memuat bobot `.pt` otomatis dari Hugging Face Model Hub, tambahkan `HF_MODEL_REPO = "username/repo-model"` pada menu **Advanced settings → Secrets**.
+4. Klik **Deploy**.
