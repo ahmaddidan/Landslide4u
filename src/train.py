@@ -46,6 +46,51 @@ def set_seed(seed: int = 42):
         torch.backends.cudnn.benchmark = False
 
 
+def _make_worker_init_fn(base_seed: int):
+    def _init_fn(worker_id: int):
+        worker_seed = (base_seed + worker_id) % (2 ** 32)
+        random.seed(worker_seed)
+        np.random.seed(worker_seed)
+        torch.manual_seed(worker_seed)
+    return _init_fn
+
+
+def build_scheduler(optimizer: torch.optim.Optimizer, sched_cfg: dict, epochs: int):
+    sched_type = sched_cfg.get("type", "cosine").lower()
+    min_lr = float(sched_cfg.get("min_lr", 1e-6))
+    warmup_epochs = int(sched_cfg.get("warmup_epochs", 0) or 0)
+
+    if sched_type == "plateau":
+        return torch.optim.lr_scheduler.ReduceLROnPlateau(
+            optimizer, mode="max", factor=0.5, patience=5, min_lr=min_lr
+        ), sched_type
+
+    if sched_type == "cosine_warm_restarts":
+        main_sched = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
+            optimizer,
+            T_0=int(sched_cfg.get("T_0", 20)),
+            T_mult=int(sched_cfg.get("T_mult", 2)),
+            eta_min=min_lr,
+        )
+    else:
+        cosine_epochs = max(1, epochs - warmup_epochs) if (warmup_epochs > 0 and epochs > warmup_epochs) else max(1, epochs)
+        main_sched = torch.optim.lr_scheduler.CosineAnnealingLR(
+            optimizer, T_max=cosine_epochs, eta_min=min_lr
+        )
+
+    if warmup_epochs > 0 and epochs > warmup_epochs:
+        warmup_sched = torch.optim.lr_scheduler.LinearLR(
+            optimizer, start_factor=0.1, end_factor=1.0, total_iters=warmup_epochs
+        )
+        combined = torch.optim.lr_scheduler.SequentialLR(
+            optimizer, schedulers=[warmup_sched, main_sched], milestones=[warmup_epochs]
+        )
+        print(f"[*] LR Schedule: Linear Warmup ({warmup_epochs} ep) -> {sched_type} ({epochs - warmup_epochs} ep)")
+        return combined, sched_type
+
+    return main_sched, sched_type
+
+
 def build_optimizer(model: torch.nn.Module, lr: float, weight_decay: float, encoder_lr_mult: float = 1.0):
     """
     Creates AdamW optimizer with optional differential learning rate for pretrained encoders
@@ -233,7 +278,16 @@ def train(
     print("=" * 72)
 
     pin_mem = (device.type == "cuda")
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=pin_mem)
+    dl_gen = torch.Generator().manual_seed(seed)
+    train_loader = DataLoader(
+        train_ds,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=num_workers,
+        pin_memory=pin_mem,
+        worker_init_fn=_make_worker_init_fn(seed) if num_workers > 0 else None,
+        generator=dl_gen,
+    )
     valid_loader = DataLoader(valid_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin_mem)
 
     # Model instantiation
@@ -266,17 +320,7 @@ def train(
     optimizer = build_optimizer(model, lr=lr, weight_decay=weight_decay, encoder_lr_mult=encoder_lr_mult)
 
     sched_cfg = tr_cfg.get("scheduler", {})
-    sched_type = sched_cfg.get("type", "cosine").lower()
-    min_lr = float(sched_cfg.get("min_lr", 1e-6))
-
-    if sched_type == "cosine_warm_restarts":
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingWarmRestarts(
-            optimizer, T_0=int(sched_cfg.get("T_0", 20)), T_mult=int(sched_cfg.get("T_mult", 2)), eta_min=min_lr
-        )
-    elif sched_type == "plateau":
-        scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode="max", factor=0.5, patience=5, min_lr=min_lr)
-    else:
-        scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=epochs, eta_min=min_lr)
+    scheduler, sched_type = build_scheduler(optimizer, sched_cfg, epochs=epochs)
 
     use_amp = bool(tr_cfg.get("amp", True)) and (device.type == "cuda")
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
@@ -301,9 +345,17 @@ def train(
         if "optimizer_state_dict" in chkpt:
             optimizer.load_state_dict(chkpt["optimizer_state_dict"])
         if "scheduler_state_dict" in chkpt and chkpt["scheduler_state_dict"] is not None:
-            scheduler.load_state_dict(chkpt["scheduler_state_dict"])
-            if hasattr(scheduler, "T_max"):
-                scheduler.T_max = epochs
+            try:
+                scheduler.load_state_dict(chkpt["scheduler_state_dict"])
+                warmup_ep = int(sched_cfg.get("warmup_epochs", 0) or 0)
+                if hasattr(scheduler, "_schedulers"):
+                    for sub_s in scheduler._schedulers:
+                        if hasattr(sub_s, "T_max"):
+                            sub_s.T_max = max(1, epochs - warmup_ep) if epochs > warmup_ep else max(1, epochs)
+                elif hasattr(scheduler, "T_max"):
+                    scheduler.T_max = epochs
+            except Exception as exc:
+                print(f"[Warning] Could not restore scheduler state ({exc}); continuing with fresh schedule.")
         if "scaler_state_dict" in chkpt and use_amp:
             scaler.load_state_dict(chkpt["scaler_state_dict"])
         start_epoch = int(chkpt.get("epoch", 0)) + 1

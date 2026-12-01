@@ -37,6 +37,7 @@ training:
     smooth: 1.0
   scheduler:
     type: "cosine"
+    warmup_epochs: 5
     min_lr: 0.000005
   threshold: 0.5
 

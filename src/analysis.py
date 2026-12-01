@@ -297,3 +297,76 @@ def plot_model_benchmark_comparison(
         os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
         fig.savefig(save_path, dpi=300, bbox_inches="tight")
     return fig
+
+
+def plot_multi_model_comparison(
+    raw_img_14ch: np.ndarray,
+    gt_mask: np.ndarray,
+    model_predictions: List[Dict[str, Any]],
+    title: str = "Multi-Model Qualitative Comparison (Spatial Error Maps)",
+    save_path: Optional[str] = None,
+) -> plt.Figure:
+    """
+    Publication-grade Hero Figure comparing RGB, Ground Truth, and N models side-by-side
+    using TP/FP/FN Spatial Error Maps with per-model F1 and IoU readouts.
+
+    Each item in `model_predictions` must contain:
+      - 'name': str (display title)
+      - 'pred_mask': np.ndarray (H, W) binary mask
+      - optional 'threshold': float
+    """
+    n_models = len(model_predictions)
+    n_cols = 2 + n_models
+    rgb_vis = get_rgb_composite(raw_img_14ch)
+    gt_area = compute_landslide_area(gt_mask)
+
+    fig, axes = plt.subplots(1, n_cols, figsize=(3.6 * n_cols, 4.3))
+    if n_cols == 1:
+        axes = [axes]
+
+    axes[0].imshow(rgb_vis)
+    axes[0].set_title("Sentinel-2 RGB\n(B4-B3-B2)", fontsize=10, fontweight="bold")
+    axes[0].axis("off")
+
+    axes[1].imshow(gt_mask, cmap="gray", vmin=0, vmax=1)
+    axes[1].set_title(
+        f"Ground Truth Mask\n({gt_area['area_hectares']:.2f} Ha | {gt_area['landslide_pixels']:,} px)",
+        fontsize=10,
+        fontweight="bold",
+    )
+    axes[1].axis("off")
+
+    for idx, mp in enumerate(model_predictions):
+        ax = axes[2 + idx]
+        pred_mask = mp["pred_mask"]
+        err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
+        pm = calculate_patch_metrics(pred_mask, gt_mask)
+        thr_str = f" | t*={mp['threshold']:.2f}" if mp.get("threshold") is not None else ""
+        ax.imshow(err_map)
+        ax.set_title(
+            f"{mp['name']}\nF1={pm['f1']:.3f} | IoU={pm['iou']:.3f}{thr_str}",
+            fontsize=9.5,
+            fontweight="bold",
+        )
+        ax.axis("off")
+
+    legend_handles = [
+        mpatches.Patch(color=(0.10, 0.92, 0.25), label="True Positive (Correct Landslide)"),
+        mpatches.Patch(color=(0.96, 0.15, 0.15), label="False Positive (False Alarm)"),
+        mpatches.Patch(color=(1.00, 0.86, 0.05), label="False Negative (Missed Landslide)"),
+    ]
+    fig.legend(
+        handles=legend_handles,
+        loc="lower center",
+        ncol=3,
+        fontsize=9,
+        frameon=True,
+        bbox_to_anchor=(0.5, -0.02),
+    )
+    fig.suptitle(title, fontsize=12.5, fontweight="bold", y=1.02)
+    plt.tight_layout(rect=[0, 0.06, 1, 0.98])
+
+    if save_path:
+        os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
+        fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    return fig

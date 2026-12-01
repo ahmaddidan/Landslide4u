@@ -13,6 +13,7 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+import gc
 import glob
 import json
 import h5py
@@ -236,8 +237,9 @@ def sync_hf_hub_checkpoints():
         st.sidebar.warning(f"HF Hub sync skipped: {exc}")
 
 
-@st.cache_resource(show_spinner="Loading segmentation model...")
+@st.cache_resource(max_entries=2, show_spinner="Loading segmentation model...")
 def load_model_cached(checkpoint_path: str, fallback_arch: str, fallback_band_mode: str):
+    gc.collect()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if checkpoint_path and os.path.exists(checkpoint_path):
         model, meta = load_model_from_checkpoint(
@@ -384,28 +386,37 @@ threshold = st.sidebar.slider(
     step=0.05,
 )
 
+min_component_pixels = st.sidebar.slider(
+    "Noise Filter (Min Pixels):",
+    min_value=0,
+    max_value=25,
+    value=0,
+    step=1,
+    help="Removes isolated predicted pixel clusters smaller than N pixels (0 = off; 4 px = 400 m² at 10m resolution).",
+)
+
 st.sidebar.markdown("---")
 st.sidebar.markdown("### Satellite Patch Input (.h5)")
 
-source_options = ["Built-in Demo Samples (samples/)", "Local Dataset Folder (data/)", "Upload .h5 File"]
+source_options = ["Built-in Real Samples (samples/)", "Local Dataset Folder (data/)", "Upload .h5 File"]
 input_mode = st.sidebar.radio("Patch Source:", source_options, index=0)
 
 raw_img = None
 gt_mask = None
 sample_name = "N/A"
 
-if input_mode == "Built-in Demo Samples (samples/)":
+if input_mode == "Built-in Real Samples (samples/)":
     img_dir = os.path.join("samples", "img")
     mask_dir = os.path.join("samples", "mask")
     img_files = sorted(glob.glob(os.path.join(img_dir, "*.h5"))) if os.path.exists(img_dir) else []
     if img_files:
-        chosen = st.sidebar.selectbox("Select Demo Patch:", [os.path.basename(p) for p in img_files])
+        chosen = st.sidebar.selectbox("Select Real Landslide4Sense Patch:", [os.path.basename(p) for p in img_files])
         img_p = os.path.join(img_dir, chosen)
         mask_p = os.path.join(mask_dir, chosen.replace("image_", "mask_"))
         raw_img, gt_mask = read_h5_image_and_mask(img_p, mask_p if os.path.exists(mask_p) else None)
         sample_name = f"samples / {chosen}"
     else:
-        st.sidebar.info("No demo patches found in samples/. Switch to 'Upload .h5 File'.")
+        st.sidebar.info("No patches found in samples/. Switch to 'Upload .h5 File'.")
 elif input_mode == "Local Dataset Folder (data/)":
     split_opt = st.sidebar.selectbox("Dataset Split:", ["ValidData", "TrainData", "TestData"])
     split_dir = resolve_split_path("data", split_opt)
@@ -447,6 +458,7 @@ status_txt = (
     if model_meta.get("has_weights") and model_meta.get("best_f1") is not None
     else ("Checkpoint Active" if model_meta.get("has_weights") else "Demo Mode (Untrained)")
 )
+morph_txt = f">={min_component_pixels}px" if min_component_pixels > 1 else "OFF"
 st.markdown(
     f"""
     <div class="eo-status-strip">
@@ -454,12 +466,27 @@ st.markdown(
         <span><strong>BANDS</strong> {model_meta["band_mode"]} ({model_meta["in_channels"]}ch)</span>
         <span><strong>TTA</strong> {tta_mode}</span>
         <span><strong>THRESHOLD</strong> {threshold:.2f}</span>
+        <span><strong>NOISE FILTER</strong> {morph_txt}</span>
         <span><strong>STATUS</strong> {status_txt}</span>
         <span><strong>PATCH</strong> {sample_name}</span>
     </div>
     """,
     unsafe_allow_html=True,
 )
+
+if not model_meta.get("has_weights"):
+    st.markdown(
+        """
+        <div style="background-color:#FFF7ED;border:1px solid #D8D3C8;border-left:3px solid #B84A27;
+                    border-radius:4px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1A1E24;">
+            <strong>Demo Mode — Untrained Weights:</strong> No trained <code>.pt</code> checkpoint is loaded.
+            Predictions shown below come from randomly initialized weights solely to preview the inference
+            interface on real Landslide4Sense satellite patches. Upload a trained <code>best_model.pt</code>
+            checkpoint in the sidebar (or configure <code>HF_MODEL_REPO</code>) to evaluate real model output.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 # ----------------- MAIN TABS -----------------
 tab_infer, tab_compare, tab_bench, tab_docs = st.tabs([
@@ -481,6 +508,7 @@ with tab_infer:
             stats_dict=model_meta.get("stats"),
             threshold=threshold,
             tta_mode=tta_mode,
+            min_component_pixels=min_component_pixels,
         )
         prob_map = res["prob_map"]
         pred_mask = res["pred_mask"]
@@ -600,6 +628,7 @@ with tab_compare:
                     stats_dict=m_meta.get("stats"),
                     threshold=thr_use,
                     tta_mode=tta_mode,
+                    min_component_pixels=min_component_pixels,
                 )
                 st.markdown(f"**{label}:** `{m_meta['model_name']}` ({m_meta['band_mode']}, Th={thr_use:.2f})")
                 if gt_mask is not None:
@@ -621,6 +650,10 @@ with tab_bench:
     cmp_png = "outputs/benchmark_comparison.png"
     if os.path.exists(cmp_png):
         st.image(cmp_png, caption="Multi-Model Benchmark Comparison", use_container_width=True)
+
+    hero_png = "outputs/hero_4model_comparison.png"
+    if os.path.exists(hero_png):
+        st.image(hero_png, caption="Multi-Model Qualitative Hero Comparison (Spatial Error Maps)", use_container_width=True)
 
     hist_csvs = sorted(glob.glob("outputs/**/history.csv", recursive=True))
     if hist_csvs:

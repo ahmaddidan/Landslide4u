@@ -19,16 +19,17 @@ Proyek ini dirancang dengan **arsitektur Hybrid Modular** (`src/` + `configs/` +
    - `core11`: Membuang band atmosfer 60m (`B1, B9, B10`), menyisakan 11 band inti + topografi.
    - `optical12`: Ablasi tanpa DEM & Slope (`configs/a1_resunet_12ch.yaml`).
    - Dilengkapi *outlier percentile clipping* (0.5%–99.5% dari `TrainData`), `nan_to_num`, audit kualitas/awan `B10/B2`, serta utilitas *Sentinel-2 SCL Cloud Masking*.
-3. **Training Tahan Gangguan & Tanpa Early Stopping (`src/train.py`)**:
+3. **Training Tahan Gangguan, Deterministik & Tanpa Early Stopping (`src/train.py`)**:
    - `patience: null` (menjalankan 60–80 epochs penuh = ~14.000–19.000+ iterasi, melampaui 1.000 iterasi).
+   - **Linear LR Warmup** (3 epoch untuk model *scratch*, 5 epoch untuk Transfer Learning) sebelum *Cosine Annealing*, ditambah *deterministic DataLoader worker seeding* agar eksperimen multi-seed 100% dapat direproduksi.
    - **Auto-Resume** dari `latest_checkpoint.pt` + penyimpanan permanen `best_model.pt`, `history.csv`, dan `channel_stats_*.json` ke Google Drive setiap epoch.
    - Cache `.zip` Zenodo **1 kali saja** di Google Drive, diekstrak cepat ke SSD lokal `/content/Landslide4Sense/`.
-4. **Evaluasi Lanjut (`src/inference.py`, `src/evaluate.py`, `src/analysis.py`)**:
-   - **Test-Time Augmentation (TTA)**: `d4_4x` & `d4_8x` dihedral ensemble.
+4. **Evaluasi Lanjut & Post-Processing (`src/inference.py`, `src/evaluate.py`, `src/analysis.py`)**:
+   - **Test-Time Augmentation (TTA)**: `d4_4x` & `d4_8x` dihedral ensemble + **Morphological Small-Noise Filter** (`remove_small_components`) untuk menyaring *isolated false-positive pixels*.
    - **Threshold Tuning** pada `ValidData` (dikunci saat menguji `TestData` 800 patch).
-   - **Peta Analisis Error Spasial** (**TP = Hijau, FP = Merah, FN = Kuning**), **Probability Heatmap**, **Diagnostik Multi-Band 6-Panel**, dan **Kurva Sensitivitas Threshold**.
+   - **Best-Case vs Failure-Case Analysis** otomatis (**TP = Hijau, FP = Merah, FN = Kuning**), **Multi-Model Qualitative Hero Figure** (`hero_4model_comparison.png`), **Probability Heatmap**, **Diagnostik Multi-Band 6-Panel**, dan **Kurva Sensitivitas Threshold**.
 5. **Aplikasi Web Streamlit (`app/streamlit_app.py`)**:
-   - UI observasi bumi bebas AI-slop, dilengkapi 2 sampel demo bawaan (`samples/`), inferensi multi-model, toggle TTA, estimasi luas longsor otomatis ($\text{m}^2$ & Hektare), mode perbandingan 2 model berdampingan, dan galeri benchmark.
+   - UI observasi bumi bebas AI-slop dengan proteksi memori (`@st.cache_resource(max_entries=2)` + `gc.collect()`), banner peringatan mode demo saat bobot belum dimuat, slider filter noise morfologis, 3 patch **asli Landslide4Sense** bawaan (`samples/`), inferensi multi-model, toggle TTA, estimasi luas longsor otomatis ($\text{m}^2$ & Hektare), mode perbandingan 2 model berdampingan, dan galeri benchmark.
 
 ---
 
@@ -52,7 +53,7 @@ Landslide4u/
 │   └── a2_resunet_bce.yaml                 # Ablasi: 14 kanal BCE-only tanpa Dice Loss
 ├── notebooks/
 │   └── Train_Colab.ipynb                   # Notebook Colab (auto-clone GitHub + Drive cache & auto-resume)
-├── samples/                                # 2 patch demo .h5 bawaan untuk Streamlit Cloud
+├── samples/                                # 3 patch asli Landslide4Sense (.h5) bawaan untuk Streamlit Cloud
 ├── src/
 │   ├── models/
 │   │   ├── __init__.py                     # Factory 4 keluarga model

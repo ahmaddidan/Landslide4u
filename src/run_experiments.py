@@ -10,9 +10,13 @@ import sys
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
+import gc
 import argparse
+import h5py
 import yaml
+import numpy as np
 import pandas as pd
+import torch
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -20,7 +24,9 @@ from typing import List, Optional
 
 from src.train import train
 from src.evaluate import evaluate_checkpoint
-from src.analysis import plot_model_benchmark_comparison
+from src.dataset import LandslideDataset
+from src.inference import load_model_from_checkpoint, predict_single_patch
+from src.analysis import plot_model_benchmark_comparison, plot_multi_model_comparison
 
 DEFAULT_CONFIGS = [
     "configs/e1_unet.yaml",
@@ -66,7 +72,7 @@ def run_benchmark(
                 tta_mode=tta_mode,
                 tune_threshold=True,
                 export_plots=True,
-                max_plot_samples=3,
+                max_plot_samples=4,
             )
             # Prefer TestData TTA metrics if labeled TestData exists, else ValidData TTA tuned
             primary = ev_report["test_tta_tuned"] or ev_report["valid_tta_tuned"]
@@ -143,10 +149,110 @@ def run_benchmark(
         )
         plt.close(fig)
 
+    # Generate 4-Model (Multi-Model) Qualitative Hero Comparison Figure when >= 2 experiments ran
+    if len(df_raw) > 0 and df_raw["experiment"].nunique() >= 2:
+        _generate_hero_comparison(
+            df_raw=df_raw,
+            data_dir=data_dir or "data",
+            output_dir=output_dir,
+            tta_mode=tta_mode,
+        )
+
     print("\n" + "=" * 72)
     print(df_summary.to_string(index=False))
     print("=" * 72)
     return df_summary
+
+
+def _generate_hero_comparison(
+    df_raw: pd.DataFrame,
+    data_dir: str,
+    output_dir: str,
+    tta_mode: str = "d4_4x",
+    max_models: int = 5,
+):
+    """
+    Loads the best checkpoint per experiment (up to `max_models`) and generates
+    a single side-by-side qualitative hero comparison figure on a representative
+    landslide patch from TestData (or ValidData fallback).
+    """
+    try:
+        target_split = "TestData"
+        ds = LandslideDataset(data_dir=data_dir, split="TestData", band_mode="all14", is_train=False)
+        if len(ds) == 0 or not ds.has_masks:
+            target_split = "ValidData"
+            ds = LandslideDataset(data_dir=data_dir, split="ValidData", band_mode="all14", is_train=False)
+        if len(ds) == 0 or not ds.has_masks:
+            return None
+
+        # Pick a representative patch whose landslide area is closest to ~600 px (clear, non-trivial scar)
+        best_patch = None
+        best_dist = float("inf")
+        for info in ds.samples:
+            if not info["mask"] or not os.path.exists(info["mask"]):
+                continue
+            with h5py.File(info["mask"], "r") as hf:
+                m = np.array(hf["mask" if "mask" in hf else list(hf.keys())[0]], dtype=np.float32)
+            pos = float((np.nan_to_num(m, nan=0.0) > 0.5).sum())
+            if pos >= 150:
+                dist = abs(pos - 600.0)
+                if dist < best_dist:
+                    best_dist = dist
+                    best_patch = info
+        if best_patch is None:
+            return None
+
+        with h5py.File(best_patch["img"], "r") as hf:
+            raw_img = np.array(hf["img" if "img" in hf else list(hf.keys())[0]], dtype=np.float32)
+        with h5py.File(best_patch["mask"], "r") as hf:
+            m = np.array(hf["mask" if "mask" in hf else list(hf.keys())[0]], dtype=np.float32)
+        gt_mask = (np.nan_to_num(m, nan=0.0) > 0.5).astype(np.float32)
+
+        device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        model_preds = []
+        for exp_name, grp in list(df_raw.groupby("experiment", sort=False))[:max_models]:
+            best_row = grp.sort_values("f1", ascending=False).iloc[0]
+            chkpt_path = best_row["checkpoint"]
+            if not os.path.exists(chkpt_path):
+                continue
+            model, meta = load_model_from_checkpoint(chkpt_path, device=device)
+            thr = float(best_row["optimal_threshold"])
+            res = predict_single_patch(
+                model=model,
+                raw_img_14ch=raw_img,
+                device=device,
+                band_mode=meta["band_mode"],
+                stats_dict=meta.get("stats"),
+                threshold=thr,
+                tta_mode=tta_mode,
+            )
+            model_preds.append({
+                "name": f"{exp_name}\n({meta['band_mode']})",
+                "pred_mask": res["pred_mask"],
+                "threshold": thr,
+            })
+            del model
+            gc.collect()
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
+
+        if len(model_preds) < 2:
+            return None
+
+        hero_path = os.path.join(output_dir, "hero_4model_comparison.png")
+        fig = plot_multi_model_comparison(
+            raw_img_14ch=raw_img,
+            gt_mask=gt_mask,
+            model_predictions=model_preds,
+            title=f"Multi-Model Qualitative Comparison — {target_split} Patch #{best_patch['id']} (TTA={tta_mode})",
+            save_path=hero_path,
+        )
+        plt.close(fig)
+        print(f"[*] Exported Multi-Model Hero Comparison Figure to: {hero_path}")
+        return hero_path
+    except Exception as exc:
+        print(f"[Warning] Hero comparison figure skipped: {exc}")
+        return None
 
 
 def main():

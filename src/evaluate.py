@@ -21,8 +21,8 @@ from torch.utils.data import DataLoader
 from typing import Dict, Any, Optional, List
 
 from src.dataset import LandslideDataset
-from src.inference import load_model_from_checkpoint, predict_with_tta
-from src.metrics import GlobalMetricsAccumulator, find_optimal_threshold
+from src.inference import load_model_from_checkpoint, predict_with_tta, remove_small_components
+from src.metrics import GlobalMetricsAccumulator, calculate_patch_metrics, find_optimal_threshold
 from src.analysis import (
     plot_spatial_error_panel,
     plot_multiband_diagnostics,
@@ -55,13 +55,35 @@ def compute_metrics_from_arrays(
     all_probs: List[np.ndarray],
     all_targets: List[np.ndarray],
     threshold: float = 0.5,
+    min_component_pixels: int = 0,
 ) -> Dict[str, Any]:
-    acc = GlobalMetricsAccumulator(threshold=threshold)
-    for p, t in zip(all_probs, all_targets):
-        acc.update(torch.from_numpy(p), torch.from_numpy(t), is_logits=False)
+    if min_component_pixels and int(min_component_pixels) > 1:
+        acc = GlobalMetricsAccumulator(threshold=0.5)
+        for p_batch, t_batch in zip(all_probs, all_targets):
+            cleaned_batch = np.zeros_like(p_batch, dtype=np.float32)
+            for b in range(p_batch.shape[0]):
+                bin_mask = (p_batch[b, 0] >= threshold).astype(np.float32)
+                cleaned_batch[b, 0] = remove_small_components(bin_mask, min_pixels=int(min_component_pixels))
+            acc.update(torch.from_numpy(cleaned_batch), torch.from_numpy(t_batch), is_logits=False)
+    else:
+        acc = GlobalMetricsAccumulator(threshold=threshold)
+        for p, t in zip(all_probs, all_targets):
+            acc.update(torch.from_numpy(p), torch.from_numpy(t), is_logits=False)
     m = acc.compute()
     m["threshold"] = float(threshold)
+    m["min_component_pixels"] = int(min_component_pixels)
     return m
+
+
+def _read_raw_h5(img_path: str, mask_path: Optional[str]):
+    with h5py.File(img_path, "r") as hf:
+        raw_img = np.array(hf["img" if "img" in hf else list(hf.keys())[0]], dtype=np.float32)
+    gt_mask = None
+    if mask_path is not None and os.path.exists(mask_path):
+        with h5py.File(mask_path, "r") as hf:
+            m = np.array(hf["mask" if "mask" in hf else list(hf.keys())[0]], dtype=np.float32)
+        gt_mask = (np.nan_to_num(m, nan=0.0) > 0.5).astype(np.float32)
+    return raw_img, gt_mask
 
 
 def export_visual_analysis(
@@ -74,35 +96,102 @@ def export_visual_analysis(
     tta_mode: str = "d4_4x",
     max_samples: int = 4,
 ):
+    """
+    Scores all landslide-positive patches (gt_mask >= 20 px) and automatically exports:
+      - Top-K Best Cases (`*_best_case_rank*_id*.png`)
+      - Top-K Failure Cases (`*_failure_case_rank*_id*.png`)
+      - Multi-Band Spectral & Topographic Diagnostics on the hardest failure case
+    Falls back to exporting first `max_samples` predictions when masks are unavailable.
+    """
     os.makedirs(output_dir, exist_ok=True)
     model.eval()
     saved_paths = []
-    shown = 0
+    use_amp = (device.type == "cuda")
 
-    for idx in range(len(dataset)):
-        info = dataset.samples[idx]
-        with h5py.File(info["img"], "r") as hf:
-            raw_img = np.array(hf["img" if "img" in hf else list(hf.keys())[0]], dtype=np.float32)
-
-        gt_mask = None
-        if info["mask"] is not None and os.path.exists(info["mask"]):
+    if dataset.has_masks:
+        scored = []
+        for idx in range(len(dataset)):
+            info = dataset.samples[idx]
+            if info["mask"] is None or not os.path.exists(info["mask"]):
+                continue
             with h5py.File(info["mask"], "r") as hf:
                 m = np.array(hf["mask" if "mask" in hf else list(hf.keys())[0]], dtype=np.float32)
             gt_mask = (np.nan_to_num(m, nan=0.0) > 0.5).astype(np.float32)
-            # Prioritize informative patches containing landslide pixels
             if gt_mask.sum() < 20:
                 continue
 
+            img_tensor, _ = dataset[idx]
+            x = img_tensor.unsqueeze(0).to(device)
+            prob_map = predict_with_tta(model, x, tta_mode=tta_mode, use_amp=use_amp)[0, 0].cpu().numpy()
+            pred_mask = (prob_map >= threshold).astype(np.float32)
+            pm = calculate_patch_metrics(pred_mask, gt_mask)
+            scored.append((pm["f1"], idx, info["id"]))
+
+        if not scored:
+            return saved_paths
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        k_each = max(1, max_samples // 2)
+        best_cases = scored[:k_each]
+        best_indices = {item[1] for item in best_cases}
+        failure_cases = [item for item in reversed(scored) if item[1] not in best_indices][:k_each]
+
+        export_plan = []
+        for rank, (f1_val, idx, sid) in enumerate(best_cases, start=1):
+            export_plan.append(("best_case", rank, f1_val, idx, sid))
+        for rank, (f1_val, idx, sid) in enumerate(failure_cases, start=1):
+            export_plan.append(("failure_case", rank, f1_val, idx, sid))
+
+        for case_type, rank, f1_val, idx, sample_id in export_plan:
+            info = dataset.samples[idx]
+            raw_img, gt_mask = _read_raw_h5(info["img"], info["mask"])
+            img_tensor, _ = dataset[idx]
+            x = img_tensor.unsqueeze(0).to(device)
+            prob_map = predict_with_tta(model, x, tta_mode=tta_mode, use_amp=use_amp)[0, 0].cpu().numpy()
+            pred_mask = (prob_map >= threshold).astype(np.float32)
+
+            label_tag = "BEST CASE" if case_type == "best_case" else "FAILURE CASE"
+            err_path = os.path.join(output_dir, f"{split_label}_{case_type}_rank{rank}_id{sample_id}.png")
+            fig = plot_spatial_error_panel(
+                raw_img_14ch=raw_img,
+                gt_mask=gt_mask,
+                prob_map=prob_map,
+                pred_mask=pred_mask,
+                title=f"{split_label} {label_tag} #{rank} (Patch #{sample_id}) | F1={f1_val:.3f} | TTA={tta_mode} | Th={threshold:.2f}",
+                threshold=threshold,
+                save_path=err_path,
+            )
+            plt.close(fig)
+            saved_paths.append(err_path)
+
+            # Save multi-band spectral & topographic diagnostics on the hardest failure case (or best case if no failure)
+            if (case_type == "failure_case" and rank == 1) or (not failure_cases and case_type == "best_case" and rank == 1):
+                diag_path = os.path.join(output_dir, f"{split_label}_multiband_diagnostics_{case_type}_id{sample_id}.png")
+                fig_d = plot_multiband_diagnostics(
+                    raw_img_14ch=raw_img,
+                    gt_mask=gt_mask,
+                    title=f"{split_label} {label_tag} #{rank} (Patch #{sample_id}) — Spectral Indices & Topography",
+                    save_path=diag_path,
+                )
+                plt.close(fig_d)
+                saved_paths.append(diag_path)
+
+        return saved_paths
+
+    # Fallback when no masks are present
+    for idx in range(min(len(dataset), max_samples)):
+        info = dataset.samples[idx]
+        raw_img, _ = _read_raw_h5(info["img"], None)
         img_tensor, _ = dataset[idx]
         x = img_tensor.unsqueeze(0).to(device)
-        prob_map = predict_with_tta(model, x, tta_mode=tta_mode, use_amp=(device.type == "cuda"))[0, 0].cpu().numpy()
+        prob_map = predict_with_tta(model, x, tta_mode=tta_mode, use_amp=use_amp)[0, 0].cpu().numpy()
         pred_mask = (prob_map >= threshold).astype(np.float32)
 
         sample_id = info["id"]
-        err_path = os.path.join(output_dir, f"{split_label}_spatial_error_id{sample_id}.png")
+        err_path = os.path.join(output_dir, f"{split_label}_prediction_id{sample_id}.png")
         fig = plot_spatial_error_panel(
             raw_img_14ch=raw_img,
-            gt_mask=gt_mask,
+            gt_mask=None,
             prob_map=prob_map,
             pred_mask=pred_mask,
             title=f"{split_label} Patch #{sample_id} | TTA={tta_mode} | Threshold={threshold:.2f}",
@@ -111,22 +200,6 @@ def export_visual_analysis(
         )
         plt.close(fig)
         saved_paths.append(err_path)
-
-        # Save multi-band spectral diagnostics for the first landslide patch
-        if shown == 0:
-            diag_path = os.path.join(output_dir, f"{split_label}_multiband_diagnostics_id{sample_id}.png")
-            fig_d = plot_multiband_diagnostics(
-                raw_img_14ch=raw_img,
-                gt_mask=gt_mask,
-                title=f"{split_label} Patch #{sample_id} — Spectral Indices & Topography",
-                save_path=diag_path,
-            )
-            plt.close(fig_d)
-            saved_paths.append(diag_path)
-
-        shown += 1
-        if shown >= max_samples:
-            break
 
     return saved_paths
 
@@ -208,16 +281,22 @@ def evaluate_checkpoint(
             chkpt["optimal_threshold"] = optimal_threshold
             torch.save(chkpt, checkpoint_path)
 
+    val_metrics_tta_morph4 = compute_metrics_from_arrays(
+        val_probs_tta, val_targs, threshold=optimal_threshold, min_component_pixels=4
+    )
+
     print("=" * 68)
     print(f"VALIDATION COMPARISON ({meta['model_name']} | {band_mode}):")
     print(f"  No-TTA (Th=0.50)       -> F1: {val_metrics_no_tta['f1']:.4f} | IoU: {val_metrics_no_tta['iou']:.4f} | P: {val_metrics_no_tta['precision']:.4f} | R: {val_metrics_no_tta['recall']:.4f}")
     print(f"  TTA={tta_mode:<5} (Th=0.50)   -> F1: {val_metrics_tta_05['f1']:.4f} | IoU: {val_metrics_tta_05['iou']:.4f} | P: {val_metrics_tta_05['precision']:.4f} | R: {val_metrics_tta_05['recall']:.4f}")
     print(f"  TTA={tta_mode:<5} (Th={optimal_threshold:.2f}*)  -> F1: {val_metrics_tuned['f1']:.4f} | IoU: {val_metrics_tuned['iou']:.4f} | P: {val_metrics_tuned['precision']:.4f} | R: {val_metrics_tuned['recall']:.4f}")
+    print(f"  TTA+Morph(>=4px)       -> F1: {val_metrics_tta_morph4['f1']:.4f} | IoU: {val_metrics_tta_morph4['iou']:.4f} | P: {val_metrics_tta_morph4['precision']:.4f} | R: {val_metrics_tta_morph4['recall']:.4f}")
     print("=" * 68)
 
     # 3. Evaluate TestData using locked optimal threshold from ValidData
     test_metrics_no_tta = None
     test_metrics_tta = None
+    test_metrics_tta_morph4 = None
     if len(test_ds) > 0 and test_ds.has_masks:
         print(f"[*] Evaluating TestData ({len(test_ds)} patches) with locked threshold t*={optimal_threshold:.2f} ...")
         test_probs_no_tta, test_targs = collect_split_predictions(model, test_loader, device, tta_mode="none")
@@ -225,17 +304,21 @@ def evaluate_checkpoint(
 
         test_probs_tta, _ = collect_split_predictions(model, test_loader, device, tta_mode=tta_mode)
         test_metrics_tta = compute_metrics_from_arrays(test_probs_tta, test_targs, threshold=optimal_threshold)
+        test_metrics_tta_morph4 = compute_metrics_from_arrays(
+            test_probs_tta, test_targs, threshold=optimal_threshold, min_component_pixels=4
+        )
 
         print("=" * 68)
         print(f"TESTDATA RESULTS ({len(test_ds)} patches | locked t*={optimal_threshold:.2f}):")
-        print(f"  No-TTA     -> F1: {test_metrics_no_tta['f1']:.4f} | IoU: {test_metrics_no_tta['iou']:.4f} | P: {test_metrics_no_tta['precision']:.4f} | R: {test_metrics_no_tta['recall']:.4f}")
-        print(f"  TTA={tta_mode:<5} -> F1: {test_metrics_tta['f1']:.4f} | IoU: {test_metrics_tta['iou']:.4f} | P: {test_metrics_tta['precision']:.4f} | R: {test_metrics_tta['recall']:.4f}")
-        print(f"  Confusion  -> TP: {test_metrics_tta['tp']:,} | FP: {test_metrics_tta['fp']:,} | FN: {test_metrics_tta['fn']:,} | TN: {test_metrics_tta['tn']:,}")
+        print(f"  No-TTA           -> F1: {test_metrics_no_tta['f1']:.4f} | IoU: {test_metrics_no_tta['iou']:.4f} | P: {test_metrics_no_tta['precision']:.4f} | R: {test_metrics_no_tta['recall']:.4f}")
+        print(f"  TTA={tta_mode:<5}       -> F1: {test_metrics_tta['f1']:.4f} | IoU: {test_metrics_tta['iou']:.4f} | P: {test_metrics_tta['precision']:.4f} | R: {test_metrics_tta['recall']:.4f}")
+        print(f"  TTA+Morph(>=4px) -> F1: {test_metrics_tta_morph4['f1']:.4f} | IoU: {test_metrics_tta_morph4['iou']:.4f} | P: {test_metrics_tta_morph4['precision']:.4f} | R: {test_metrics_tta_morph4['recall']:.4f}")
+        print(f"  Confusion (TTA)  -> TP: {test_metrics_tta['tp']:,} | FP: {test_metrics_tta['fp']:,} | FN: {test_metrics_tta['fn']:,} | TN: {test_metrics_tta['tn']:,}")
         print("=" * 68)
     else:
         print("[Info] TestData has no ground-truth masks; skipping quantitative TestData scoring.")
 
-    # 4. Generate Spatial Error Maps (TP/FP/FN), Probability Heatmaps, & Multi-Band Diagnostics
+    # 4. Generate Best-Case vs Failure-Case Spatial Error Maps & Multi-Band Diagnostics
     saved_figs = []
     if export_plots:
         target_ds = test_ds if (len(test_ds) > 0 and test_ds.has_masks) else valid_ds
@@ -250,7 +333,7 @@ def evaluate_checkpoint(
             tta_mode=tta_mode,
             max_samples=max_plot_samples,
         )
-        print(f"[*] Exported {len(saved_figs)} spatial error / heatmap / spectral diagnostic plots to {analysis_dir}")
+        print(f"[*] Exported {len(saved_figs)} best/failure case & spectral diagnostic plots to {analysis_dir}")
 
     report = {
         "checkpoint": checkpoint_path,
@@ -262,8 +345,10 @@ def evaluate_checkpoint(
         "valid_no_tta": val_metrics_no_tta,
         "valid_tta_05": val_metrics_tta_05,
         "valid_tta_tuned": val_metrics_tuned,
+        "valid_tta_morph4": val_metrics_tta_morph4,
         "test_no_tta": test_metrics_no_tta,
         "test_tta_tuned": test_metrics_tta,
+        "test_tta_morph4": test_metrics_tta_morph4,
         "saved_figures": saved_figs,
     }
     report_path = os.path.join(analysis_dir, "evaluation_report.json")

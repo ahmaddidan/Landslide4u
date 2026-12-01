@@ -1,20 +1,24 @@
 """
 Comprehensive Verification Suite for Landslide4Sense Hybrid Pipeline:
-1. Forward pass shape checks for ALL 4 model families (U-Net, ResU-Net, SMP U-Net++ MiT-B2,
-   TorchGeo SSL4EO-S12 ResNet50-UNet) across all band modes (11, 12, 14, 17 channels).
-2. Spectral index engineering (NDVI, NDWI, BSI), outlier clipping, & dataset quality audit.
+1. Forward pass shape checks for ALL 4 model families (U-Net, ResU-Net, SMP SegFormer MiT-B2 &
+   U-Net++ ResNet34, TorchGeo SSL4EO-S12 ResNet50-UNet) across band modes (12, 14, 17 channels).
+2. Real Landslide4Sense `samples/` integrity check + band modes, spectral indices (NDVI, NDWI,
+   BSI), & Sentinel-2 SCL cloud mask utility.
 3. Wavelength-exact Sentinel-2 conv1 weight adaptation check (13 -> 14 & 17 ch).
-4. Test-Time Augmentation (TTA: none, d4_4x, d4_8x) output & consistency check.
-5. Loss stability (empty, sparse, BCE-only, Focal+Dice) & Threshold Tuning check.
-6. Spatial Error Analysis Map (TP/FP/FN), Probability Heatmap, Multi-Band Diagnostics,
-   and Physical Landslide Area Calculator verification.
+4. Test-Time Augmentation (TTA: none, d4_4x, d4_8x) & Morphological small-noise filter check.
+5. Linear LR Warmup + Cosine scheduler progression, loss stability, & Threshold Tuning check.
+6. Spatial Error Analysis Map (TP/FP/FN), Multi-Model Hero Comparison Figure, Multi-Band
+   Diagnostics, Threshold Sensitivity Plot, & Physical Landslide Area Calculator on real patch.
 7. Overfit 1-batch convergence test (target F1 >= 0.90 in 40 iterations).
 """
 
 import os
 import sys
+import glob
+import h5py
 import tempfile
 import shutil
+import warnings
 import numpy as np
 import torch
 import matplotlib
@@ -28,23 +32,33 @@ from src.models.transfer import _adapt_sentinel2_conv1
 from src.dataset import (
     extract_features,
     compute_spectral_indices,
-    get_num_channels_for_mode,
-    audit_dataset_quality,
     apply_sentinel2_scl_cloud_mask,
 )
 from src.losses import BCEDiceLoss, FocalDiceLoss
 from src.metrics import compute_landslide_area, calculate_patch_metrics, find_optimal_threshold
-from src.inference import predict_with_tta
+from src.inference import predict_with_tta, remove_small_components
+from src.train import build_scheduler
 from src.analysis import (
     plot_spatial_error_panel,
     plot_multiband_diagnostics,
     plot_threshold_sensitivity,
+    plot_multi_model_comparison,
 )
+
+
+def _load_first_real_sample():
+    img_path = os.path.join("samples", "img", "image_3.h5")
+    mask_path = os.path.join("samples", "mask", "mask_3.h5")
+    with h5py.File(img_path, "r") as hf:
+        raw = np.array(hf["img"], dtype=np.float32)
+    with h5py.File(mask_path, "r") as hf:
+        gt = (np.nan_to_num(np.array(hf["mask"], dtype=np.float32), nan=0.0) > 0.5).astype(np.float32)
+    return raw, gt
 
 
 def test_1_four_model_families():
     print("=" * 68)
-    print("[TEST 1/7] 4 Model Families Forward Pass (14ch & spectral17ch)")
+    print("[TEST 1/7] 4 Model Families Forward Pass (12ch, 14ch & spectral17ch)")
     print("=" * 68)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 
@@ -71,33 +85,47 @@ def test_1_four_model_families():
         print(f"  [PASS] {name:<22} ({ch:2d}ch) -> {tuple(y.shape)} | params: {n_params:,}")
 
 
-def test_2_spectral_indices_and_cleaning():
+def test_2_real_samples_and_spectral_indices():
     print("\n" + "=" * 68)
-    print("[TEST 2/7] Band Modes, Spectral Indices (NDVI/NDWI/BSI), & Cloud Cleaning")
+    print("[TEST 2/7] Real Landslide4Sense Samples, Band Modes & Spectral Indices")
     print("=" * 68)
-    raw = np.random.uniform(0.5, 2.0, size=(128, 128, 14)).astype(np.float32)
-    raw[0, 0, 3] = np.nan
-    raw[1, 1, 7] = np.inf
+    expected_samples = ["image_3.h5", "image_4.h5", "image_6.h5"]
+    for fname in expected_samples:
+        ip = os.path.join("samples", "img", fname)
+        mp = os.path.join("samples", "mask", fname.replace("image_", "mask_"))
+        assert os.path.exists(ip) and os.path.exists(mp), f"Missing real sample pair: {fname}"
+        with h5py.File(ip, "r") as hf:
+            arr = np.array(hf["img"], dtype=np.float32)
+        with h5py.File(mp, "r") as hf:
+            msk = np.array(hf["mask"], dtype=np.float32)
+        assert arr.shape == (128, 128, 14), f"Bad image shape: {arr.shape}"
+        assert msk.shape == (128, 128), f"Bad mask shape: {msk.shape}"
+        mean_val = float(np.nanmean(arr))
+        pos_px = int((msk > 0.5).sum())
+        assert 0.2 < mean_val < 10.0, f"Unexpected scale for real Landslide4Sense patch: mean={mean_val}"
+        assert pos_px > 300, f"Expected informative landslide patch, got {pos_px} px"
+        print(f"  [PASS] Real patch {fname:<10} -> shape={arr.shape}, mean={mean_val:.3f}, landslide_px={pos_px}")
+
+    raw, _ = _load_first_real_sample()
+    raw_corrupt = raw.copy()
+    raw_corrupt[0, 0, 3] = np.nan
+    raw_corrupt[1, 1, 7] = np.inf
 
     for mode, expected_ch in [("all14", 14), ("optical12", 12), ("core11", 11), ("spectral17", 17), ("core_spectral14", 14)]:
-        feat = extract_features(raw, band_mode=mode)
+        feat = extract_features(raw_corrupt, band_mode=mode)
         assert feat.shape == (128, 128, expected_ch)
         assert not np.isnan(feat).any() and not np.isinf(feat).any()
         print(f"  [PASS] band_mode='{mode:<15}' -> shape={feat.shape}, clean=True")
 
-    spec = compute_spectral_indices(np.nan_to_num(raw, nan=0.0, posinf=0.0))
+    spec = compute_spectral_indices(raw)
     assert spec.shape == (128, 128, 3) and spec.min() >= -1.0 and spec.max() <= 1.0
-    print(f"  [PASS] Spectral indices range valid: [{spec.min():.3f}, {spec.max():.3f}]")
+    print(f"  [PASS] Real patch spectral indices range valid: [{spec.min():.3f}, {spec.max():.3f}]")
 
     scl = np.zeros((128, 128), dtype=np.uint8)
     scl[:10, :10] = 9  # High-probability cloud
-    cleaned, cmask = apply_sentinel2_scl_cloud_mask(np.nan_to_num(raw, nan=0.0, posinf=0.0), scl)
+    cleaned, cmask = apply_sentinel2_scl_cloud_mask(raw, scl)
     assert cmask.sum() == 100 and cleaned[:10, :10].sum() == 0.0
     print("  [PASS] Sentinel-2 SCL cloud mask utility verified")
-
-    if os.path.exists("data/TrainData/img"):
-        audit = audit_dataset_quality("data", "TrainData", max_samples=20)
-        print(f"  [PASS] Dataset quality audit -> {audit}")
 
 
 def test_3_torchgeo_conv1_adaptation():
@@ -113,9 +141,9 @@ def test_3_torchgeo_conv1_adaptation():
     print(f"  [PASS] Adapted conv1 shapes: 13ch -> {tuple(w14.shape)} and {tuple(w17.shape)}")
 
 
-def test_4_tta_inference():
+def test_4_tta_and_morphological_filter():
     print("\n" + "=" * 68)
-    print("[TEST 4/7] Test-Time Augmentation (TTA: none, d4_4x, d4_8x)")
+    print("[TEST 4/7] Test-Time Augmentation (TTA) & Morphological Noise Filter")
     print("=" * 68)
     model = get_model("resunet", in_channels=14, out_channels=1).eval()
     x = torch.randn(2, 14, 128, 128)
@@ -125,11 +153,37 @@ def test_4_tta_inference():
         assert probs.min() >= 0.0 and probs.max() <= 1.0
         print(f"  [PASS] TTA='{mode:<5}' -> shape={tuple(probs.shape)}, range=[{probs.min():.3f}, {probs.max():.3f}]")
 
+    noisy_mask = np.zeros((128, 128), dtype=np.float32)
+    noisy_mask[30:40, 30:40] = 1.0  # 100 px genuine landslide cluster
+    noisy_mask[5, 5] = 1.0          # 1 px salt noise
+    noisy_mask[10, 10:12] = 1.0     # 2 px salt noise
+    noisy_mask[90:92, 90:92] = 1.0  # 4 px borderline cluster (kept at min_pixels=4)
+    cleaned = remove_small_components(noisy_mask, min_pixels=4)
+    assert int(cleaned.sum()) == 104, f"Expected 104 kept pixels, got {int(cleaned.sum())}"
+    assert cleaned[5, 5] == 0.0 and cleaned[10, 10] == 0.0 and cleaned[35, 35] == 1.0
+    print(f"  [PASS] Morphological filter (min_pixels=4): {int(noisy_mask.sum())} px -> {int(cleaned.sum())} px (removed 1px & 2px noise)")
 
-def test_5_losses_and_threshold_tuning():
+
+def test_5_lr_warmup_losses_and_threshold_tuning():
     print("\n" + "=" * 68)
-    print("[TEST 5/7] Loss Stability & Validation Threshold Tuning")
+    print("[TEST 5/7] Linear LR Warmup, Loss Stability, & Threshold Tuning")
     print("=" * 68)
+    dummy_param = torch.nn.Parameter(torch.zeros(4))
+    opt = torch.optim.AdamW([dummy_param], lr=1e-3)
+    sched, sched_type = build_scheduler(opt, {"type": "cosine", "warmup_epochs": 5, "min_lr": 1e-6}, epochs=60)
+    assert sched_type == "cosine"
+    lrs = []
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for _ in range(60):
+            lrs.append(opt.param_groups[0]["lr"])
+            opt.step()
+            sched.step()
+    assert abs(lrs[0] - 1e-4) < 1e-7, f"Expected warmup start LR 1e-4, got {lrs[0]}"
+    assert lrs[4] > lrs[0] and abs(lrs[5] - 1e-3) < 1e-6, f"Expected peak LR 1e-3 at epoch 6, got {lrs[5]}"
+    assert lrs[-1] < 1e-5, f"Expected cosine decay near min_lr, got {lrs[-1]}"
+    print(f"  [PASS] Linear Warmup -> Cosine LR: ep1={lrs[0]:.6f} -> ep6={lrs[5]:.6f} -> ep60={lrs[-1]:.6f}")
+
     logits = torch.randn(4, 1, 128, 128)
     empty_t = torch.zeros(4, 1, 128, 128)
     sparse_t = (torch.rand(4, 1, 128, 128) < 0.018).float()
@@ -143,7 +197,6 @@ def test_5_losses_and_threshold_tuning():
         assert not torch.isnan(val) and not torch.isinf(val)
         print(f"  [PASS] {label:<18}: {val.item():.4f}")
 
-    # Synthetic separable probabilities -> optimal threshold should be found cleanly
     gt = np.zeros((2, 1, 128, 128), dtype=np.float32)
     gt[:, :, 40:60, 40:60] = 1.0
     probs = np.where(gt == 1.0, 0.80, 0.20).astype(np.float32)
@@ -152,34 +205,41 @@ def test_5_losses_and_threshold_tuning():
     print(f"  [PASS] Threshold tuning found t*={best_t:.2f} with F1={best_row['f1']:.4f}")
 
 
-def test_6_spatial_error_maps_and_area():
+def test_6_spatial_error_maps_hero_and_area():
     print("\n" + "=" * 68)
-    print("[TEST 6/7] Spatial Error Map (TP/FP/FN), Heatmap, Multi-Band Plot, & Area Calc")
+    print("[TEST 6/7] Spatial Error Map, Multi-Model Hero Figure, & Area Calc (Real Patch)")
     print("=" * 68)
     tmpdir = tempfile.mkdtemp(prefix="analysis_test_")
     try:
-        raw = np.random.uniform(0.5, 2.5, size=(128, 128, 14)).astype(np.float32)
-        gt = np.zeros((128, 128), dtype=np.float32)
-        gt[30:60, 30:60] = 1.0
-        prob = np.zeros((128, 128), dtype=np.float32)
-        prob[35:65, 35:65] = 0.85
+        raw, gt = _load_first_real_sample()
+        # Shift ground truth slightly to simulate TP, FP, FN for visual test
+        prob = np.roll(gt, shift=2, axis=1) * 0.85 + 0.05
         pred = (prob >= 0.5).astype(np.float32)
 
-        area = compute_landslide_area(pred, pixel_size_m=10.0)
-        assert area["landslide_pixels"] == 900 and abs(area["area_hectares"] - 9.0) < 1e-5
-        print(f"  [PASS] Area calculator: {area['landslide_pixels']} px = {area['area_m2']:,.0f} m^2 = {area['area_hectares']:.2f} Ha")
+        area = compute_landslide_area(gt, pixel_size_m=10.0)
+        assert area["landslide_pixels"] == int(gt.sum()) and abs(area["area_hectares"] - gt.sum() * 0.01) < 1e-5
+        print(f"  [PASS] Area calculator (real mask_3): {area['landslide_pixels']} px = {area['area_m2']:,.0f} m^2 = {area['area_hectares']:.2f} Ha")
 
         p1 = os.path.join(tmpdir, "err.png")
         p2 = os.path.join(tmpdir, "diag.png")
         p3 = os.path.join(tmpdir, "thr.png")
+        p4 = os.path.join(tmpdir, "hero_4model.png")
         plt.close(plot_spatial_error_panel(raw, gt, prob, pred, save_path=p1))
         plt.close(plot_multiband_diagnostics(raw, gt, save_path=p2))
         _, _, sweep = find_optimal_threshold([prob], [gt])
         plt.close(plot_threshold_sensitivity(sweep, 0.5, save_path=p3))
 
-        for p in (p1, p2, p3):
-            assert os.path.exists(p) and os.path.getsize(p) > 5000
-        print("  [PASS] Spatial Error Map, Multi-Band Diagnostics, & Threshold Sensitivity PNGs rendered")
+        hero_preds = [
+            {"name": "U-Net (14ch)", "pred_mask": np.roll(gt, shift=3, axis=0), "threshold": 0.50},
+            {"name": "ResU-Net (14ch)", "pred_mask": np.roll(gt, shift=2, axis=1), "threshold": 0.45},
+            {"name": "SMP SegFormer MiT-B2", "pred_mask": np.roll(gt, shift=1, axis=1), "threshold": 0.50},
+            {"name": "TorchGeo SSL4EO-S12", "pred_mask": gt.copy(), "threshold": 0.55},
+        ]
+        plt.close(plot_multi_model_comparison(raw, gt, hero_preds, save_path=p4))
+
+        for p in (p1, p2, p3, p4):
+            assert os.path.exists(p) and os.path.getsize(p) > 5000, f"Figure missing or tiny: {p}"
+        print("  [PASS] Spatial Error Map, Multi-Band Diagnostics, Threshold Curve, & 4-Model Hero PNG rendered")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
@@ -224,11 +284,11 @@ def test_7_overfit_one_batch():
 
 def main():
     test_1_four_model_families()
-    test_2_spectral_indices_and_cleaning()
+    test_2_real_samples_and_spectral_indices()
     test_3_torchgeo_conv1_adaptation()
-    test_4_tta_inference()
-    test_5_losses_and_threshold_tuning()
-    test_6_spatial_error_maps_and_area()
+    test_4_tta_and_morphological_filter()
+    test_5_lr_warmup_losses_and_threshold_tuning()
+    test_6_spatial_error_maps_hero_and_area()
     test_7_overfit_one_batch()
     print("\n>>> ALL 7 VERIFICATION SUITES PASSED SUCCESSFULLY! <<<\n")
 

@@ -134,6 +134,32 @@ def load_model_from_checkpoint(
     return model, meta
 
 
+def remove_small_components(binary_mask: np.ndarray, min_pixels: int = 4) -> np.ndarray:
+    """
+    Removes isolated connected foreground components smaller than `min_pixels`
+    (8-connectivity) to eliminate isolated false-positive pixel noise.
+    At Sentinel-2 10m resolution, 4 pixels = 400 m^2 (0.04 Ha).
+    """
+    if min_pixels <= 1:
+        return (binary_mask >= 0.5).astype(np.float32)
+
+    from scipy.ndimage import label as cc_label
+
+    mask_bool = binary_mask >= 0.5
+    if not mask_bool.any():
+        return np.zeros_like(binary_mask, dtype=np.float32)
+
+    structure = np.ones((3, 3), dtype=np.int32)
+    labeled, num_features = cc_label(mask_bool, structure=structure)
+    if num_features == 0:
+        return np.zeros_like(binary_mask, dtype=np.float32)
+
+    counts = np.bincount(labeled.ravel())
+    keep = counts >= int(min_pixels)
+    keep[0] = False  # Always keep background as 0
+    return keep[labeled].astype(np.float32)
+
+
 def predict_single_patch(
     model: nn.Module,
     raw_img_14ch: np.ndarray,
@@ -144,6 +170,7 @@ def predict_single_patch(
     tta_mode: str = "d4_4x",
     use_outlier_clip: bool = True,
     pixel_size_m: float = 10.0,
+    min_component_pixels: int = 0,
 ) -> Dict[str, Any]:
     """
     End-to-end single-patch inference for Streamlit app and error analysis scripts.
@@ -164,6 +191,8 @@ def predict_single_patch(
     probs = predict_with_tta(model, tensor, tta_mode=tta_mode, use_amp=(device.type == "cuda"))
     prob_map = probs[0, 0].detach().cpu().numpy()
     pred_mask = (prob_map >= threshold).astype(np.float32)
+    if min_component_pixels and int(min_component_pixels) > 1:
+        pred_mask = remove_small_components(pred_mask, min_pixels=int(min_component_pixels))
     area_info = compute_landslide_area(pred_mask, pixel_size_m=pixel_size_m)
 
     return {
