@@ -1,16 +1,11 @@
 """
-Landslide4Sense Interactive Web Dashboard (Streamlit — Ready for Hugging Face Spaces).
+Landslide4Sense Semantic Segmentation Workbench (Streamlit + Streamlit Community Cloud).
 
-Directly imports `src/` (zero training-serving skew) and supports:
-- All 4 model architectures: U-Net, ResU-Net, SMP U-Net++ (MiT-B2), TorchGeo SSL4EO-S12 ResNet50-UNet
-- Multi-band modes (`all14`, `spectral17` with NDVI/NDWI/BSI, `optical12`, `core11`)
-- Test-Time Augmentation (TTA: None / 4x / 8x) & interactive Confidence Threshold
-- Multi-panel diagnostics: RGB, False Color NIR-R-G, NDVI, BSI, DEM, Slope
-- Probability Heatmap, RGB Detection Overlay, & Spatial Error Analysis Map (TP=Green, FP=Red, FN=Yellow)
-- Automatic Landslide Area Estimation (m^2 & Hectares)
-- Side-by-Side 2-Model Comparison Tab
-- Benchmark Leaderboard & Saved Analysis Gallery Tab
-- Optional auto-download of checkpoints from Hugging Face Model Hub via `HF_MODEL_REPO` env var
+Follows Earth-observation cartographic instrument UI principles:
+- 2 core neutrals (#F7F6F2 canvas, #EFECE4 panel) + 1 deliberate terracotta accent (#B84A27)
+- Crisp 4px technical borders, tabular monospace readouts, zero decorative gradients or emojis
+- Directly imports `src/` (zero training-serving skew) and includes built-in `samples/` patches
+  so deployed Streamlit Cloud instances work immediately out-of-the-box.
 """
 
 import os
@@ -23,6 +18,8 @@ import json
 import h5py
 import numpy as np
 import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import matplotlib.patches as mpatches
 import streamlit as st
@@ -37,7 +34,7 @@ from src.dataset import (
 )
 from src.models import get_model
 from src.inference import load_model_from_checkpoint, predict_single_patch
-from src.metrics import calculate_patch_metrics, compute_landslide_area
+from src.metrics import calculate_patch_metrics
 from src.analysis import (
     get_rgb_composite,
     get_false_color_composite,
@@ -46,36 +43,133 @@ from src.analysis import (
 )
 
 st.set_page_config(
-    page_title="Landslide4Sense AI — Satellite Landslide Segmentation",
-    page_icon="🛰️",
+    page_title="Landslide4Sense — Segmentation Workbench",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Subtle clean UI refinements
+# Cartographic / Earth-Observation Instrument Stylesheet (anti-slop: flat matte surfaces, 4px radius, tabular numbers)
 st.markdown(
     """
     <style>
-        .hero-title {
-            font-size: 2.0rem;
-            font-weight: 800;
-            color: #0F172A;
-            margin-bottom: 0.15rem;
+        .stApp {
+            background-color: #F7F6F2;
+            color: #1A1E24;
         }
-        .hero-subtitle {
-            font-size: 0.98rem;
-            color: #475569;
-            margin-bottom: 1.0rem;
+        section[data-testid="stSidebar"] {
+            background-color: #EFECE4;
+            border-right: 1px solid #D8D3C8;
         }
-        .badge-pill {
-            display: inline-block;
-            padding: 3px 10px;
-            border-radius: 999px;
-            font-size: 0.80rem;
+        .eo-masthead {
+            background-color: #FFFFFF;
+            border: 1px solid #D8D3C8;
+            border-top: 3px solid #B84A27;
+            border-radius: 4px;
+            padding: 16px 20px;
+            margin-bottom: 12px;
+        }
+        .eo-kicker {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #B84A27;
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .eo-title {
+            font-size: 26px;
+            font-weight: 700;
+            color: #1A1E24;
+            margin: 0 0 4px 0;
+            letter-spacing: -0.015em;
+        }
+        .eo-subtitle {
+            font-size: 13.5px;
+            color: #5B6068;
+            margin: 0;
+        }
+        .eo-status-strip {
+            background-color: #FFFFFF;
+            border: 1px solid #D8D3C8;
+            border-radius: 4px;
+            padding: 9px 14px;
+            margin-bottom: 14px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 12px;
+            color: #1A1E24;
+            font-variant-numeric: tabular-nums;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+        .eo-status-strip strong {
+            color: #5B6068;
             font-weight: 600;
-            margin-right: 6px;
-            background-color: #CCFBF1;
-            color: #115E59;
+            margin-right: 5px;
+        }
+        .eo-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin: 8px 0 16px 0;
+        }
+        .eo-kpi-card {
+            background-color: #FFFFFF;
+            border: 1px solid #D8D3C8;
+            border-radius: 4px;
+            padding: 10px 14px;
+        }
+        .eo-kpi-primary {
+            border-left: 3px solid #B84A27;
+        }
+        .eo-kpi-label {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #5B6068;
+            margin-bottom: 4px;
+        }
+        .eo-kpi-value {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 21px;
+            font-weight: 700;
+            color: #1A1E24;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.15;
+        }
+        .eo-kpi-sub {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+            font-size: 11px;
+            color: #5B6068;
+            margin-top: 3px;
+            font-variant-numeric: tabular-nums;
+        }
+        .eo-legend-bar {
+            background-color: #EFECE4;
+            border: 1px solid #D8D3C8;
+            border-radius: 4px;
+            padding: 8px 12px;
+            font-size: 12.5px;
+            color: #1A1E24;
+            margin-top: 6px;
+        }
+        .eo-swatch {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            margin-right: 5px;
+            vertical-align: middle;
+        }
+        .eo-section-head {
+            font-size: 15px;
+            font-weight: 700;
+            color: #1A1E24;
+            border-bottom: 1px solid #D8D3C8;
+            padding-bottom: 5px;
+            margin: 14px 0 10px 0;
         }
     </style>
     """,
@@ -97,28 +191,32 @@ def discover_checkpoints() -> list:
         "outputs/checkpoints/*.pt",
         "weights/*.pt",
     ]
-    found = []
-    for pat in patterns:
-        found.extend(glob.glob(pat, recursive=True))
-    # Deduplicate preserving order
     seen = set()
     unique = []
-    for p in sorted(found):
-        norm = os.path.normpath(p)
-        if norm not in seen:
-            seen.add(norm)
-            unique.append(norm)
+    for pat in patterns:
+        for p in sorted(glob.glob(pat, recursive=True)):
+            norm = os.path.normpath(p)
+            if norm not in seen:
+                seen.add(norm)
+                unique.append(norm)
     return unique
 
 
 def sync_hf_hub_checkpoints():
     """
-    Optional: On Hugging Face Spaces, set env var `HF_MODEL_REPO=username/repo`
-    to automatically pull `.pt` checkpoints into `weights/` at startup.
+    Optional: Set `HF_MODEL_REPO=username/repo` in Streamlit Cloud Secrets/Env
+    to auto-download `.pt` checkpoints from Hugging Face Hub into `weights/`.
     """
-    repo_id = os.environ.get("HF_MODEL_REPO", "").strip()
+    repo_id = ""
+    try:
+        repo_id = str(st.secrets.get("HF_MODEL_REPO", "")).strip()
+    except Exception:
+        repo_id = ""
+    if not repo_id:
+        repo_id = os.environ.get("HF_MODEL_REPO", "").strip()
     if not repo_id:
         return
+
     try:
         from huggingface_hub import HfApi, hf_hub_download
 
@@ -134,11 +232,11 @@ def sync_hf_hub_checkpoints():
                         repo_type="model",
                         local_dir="weights",
                     )
-    except Exception as e:
-        st.sidebar.warning(f"HF Hub sync skipped: {e}")
+    except Exception as exc:
+        st.sidebar.warning(f"HF Hub sync skipped: {exc}")
 
 
-@st.cache_resource(show_spinner="Memuat model ke memori...")
+@st.cache_resource(show_spinner="Loading segmentation model...")
 def load_model_cached(checkpoint_path: str, fallback_arch: str, fallback_band_mode: str):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if checkpoint_path and os.path.exists(checkpoint_path):
@@ -148,13 +246,11 @@ def load_model_cached(checkpoint_path: str, fallback_arch: str, fallback_band_mo
             fallback_model_cfg={"name": fallback_arch},
             fallback_band_mode=fallback_band_mode,
         )
-        # Fallback to global stats file if checkpoint didn't embed channel_stats
         if meta.get("stats") is None:
-            stats_candidates = [
+            for sp in [
                 f"outputs/channel_stats_{meta['band_mode']}.json",
                 "outputs/channel_stats.json",
-            ]
-            for sp in stats_candidates:
+            ]:
                 if os.path.exists(sp):
                     with open(sp, "r", encoding="utf-8") as f:
                         meta["stats"] = json.load(f)
@@ -162,7 +258,6 @@ def load_model_cached(checkpoint_path: str, fallback_arch: str, fallback_band_mo
         meta["has_weights"] = True
         return model, device, meta
 
-    # Uninitialized demo fallback
     in_ch = BAND_MODE_CHANNELS[fallback_band_mode]
     model = get_model(
         name=fallback_arch,
@@ -211,7 +306,7 @@ def read_h5_image_and_mask(img_source, mask_source=None):
 def render_image_figure(img_arr, title: str, cmap=None, vmin=None, vmax=None, colorbar: bool = False):
     fig, ax = plt.subplots(figsize=(4.2, 4.2))
     im = ax.imshow(img_arr, cmap=cmap, vmin=vmin, vmax=vmax)
-    ax.set_title(title, fontsize=10.5, fontweight="bold")
+    ax.set_title(title, fontsize=10, fontweight="bold")
     ax.axis("off")
     if colorbar:
         plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
@@ -220,116 +315,163 @@ def render_image_figure(img_arr, title: str, cmap=None, vmin=None, vmax=None, co
     plt.close(fig)
 
 
-# Sync optional HF Hub models
+def render_kpi_grid(items: list):
+    cards = []
+    for idx, item in enumerate(items):
+        cls = "eo-kpi-card eo-kpi-primary" if idx == 0 else "eo-kpi-card"
+        sub_html = f'<div class="eo-kpi-sub">{item["sub"]}</div>' if item.get("sub") else ""
+        cards.append(
+            f'<div class="{cls}">'
+            f'<div class="eo-kpi-label">{item["label"]}</div>'
+            f'<div class="eo-kpi-value">{item["value"]}</div>'
+            f'{sub_html}'
+            f'</div>'
+        )
+    st.markdown(f'<div class="eo-kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
+
+
 sync_hf_hub_checkpoints()
 
-# ----------------- SIDEBAR -----------------
-st.sidebar.markdown("## ⚙️ Kontrol Model & Data")
+# ----------------- SIDEBAR CONTROLS -----------------
+st.sidebar.markdown("### Model & Inference")
 
 available_checkpoints = discover_checkpoints()
-chkpt_labels = ["(Demo: Tanpa Checkpoint — Bobot Awal)"] + available_checkpoints
-
-selected_chkpt_label = st.sidebar.selectbox("Pilih Checkpoint Terlatih (.pt):", chkpt_labels, index=1 if available_checkpoints else 0)
+chkpt_labels = ["(Demo: Uninitialized Weights)"] + available_checkpoints
+selected_chkpt_label = st.sidebar.selectbox(
+    "Trained Checkpoint (.pt):",
+    chkpt_labels,
+    index=1 if available_checkpoints else 0,
+)
 checkpoint_path = None if selected_chkpt_label.startswith("(Demo") else selected_chkpt_label
 
-uploaded_chkpt = st.sidebar.file_uploader("Atau unggah checkpoint (.pt):", type=["pt"])
+uploaded_chkpt = st.sidebar.file_uploader("Upload Checkpoint (.pt):", type=["pt"])
 if uploaded_chkpt is not None:
     os.makedirs("weights", exist_ok=True)
     saved_up = os.path.join("weights", uploaded_chkpt.name)
     with open(saved_up, "wb") as f:
         f.write(uploaded_chkpt.getbuffer())
     checkpoint_path = saved_up
-    st.sidebar.success(f"Checkpoint dimuat: {uploaded_chkpt.name}")
+    st.sidebar.success(f"Loaded: {uploaded_chkpt.name}")
 
 fallback_arch_label = st.sidebar.selectbox(
-    "Arsitektur (jika mode Demo / fallback):",
+    "Fallback Architecture (Demo Mode):",
     list(MODEL_DISPLAY_MAP.keys()),
     index=1,
 )
 fallback_arch = MODEL_DISPLAY_MAP[fallback_arch_label]
 
 fallback_band_mode = st.sidebar.selectbox(
-    "Konfigurasi Kanal (mode Demo / fallback):",
+    "Channel Configuration (Demo Mode):",
     list(BAND_MODE_CHANNELS.keys()),
     index=0,
-    help="all14=14ch asli, spectral17=14ch+NDVI/NDWI/BSI, optical12=tanpa DEM/Slope, core11=tanpa B1/B9/B10",
+    help="all14=14ch raw, spectral17=14ch+NDVI/NDWI/BSI, optical12=no DEM/Slope, core11=no 60m B1/B9/B10",
 )
 
 tta_mode = st.sidebar.selectbox(
     "Test-Time Augmentation (TTA):",
     ["d4_4x", "d4_8x", "none"],
     index=0,
-    help="d4_4x / d4_8x merata-ratakan prediksi dari flip & rotasi 90 derajat agar hasil lebih stabil.",
+    help="Averages predictions across spatial flips and 90-degree rotations.",
 )
 
 model, device, model_meta = load_model_cached(checkpoint_path, fallback_arch, fallback_band_mode)
 default_thr = float(model_meta.get("optimal_threshold", 0.5) or 0.5)
-threshold = st.sidebar.slider("Confidence Threshold:", 0.10, 0.90, value=min(0.90, max(0.10, default_thr)), step=0.05)
+threshold = st.sidebar.slider(
+    "Confidence Threshold:",
+    min_value=0.10,
+    max_value=0.90,
+    value=min(0.90, max(0.10, default_thr)),
+    step=0.05,
+)
 
 st.sidebar.markdown("---")
-st.sidebar.markdown("## 📂 Input Citra Satelit (.h5)")
-input_mode = st.sidebar.radio("Sumber Patch:", ["Pilih dari Folder data/", "Unggah File .h5"])
+st.sidebar.markdown("### Satellite Patch Input (.h5)")
+
+source_options = ["Built-in Demo Samples (samples/)", "Local Dataset Folder (data/)", "Upload .h5 File"]
+input_mode = st.sidebar.radio("Patch Source:", source_options, index=0)
 
 raw_img = None
 gt_mask = None
 sample_name = "N/A"
 
-if input_mode == "Pilih dari Folder data/":
-    split_opt = st.sidebar.selectbox("Split Dataset:", ["ValidData", "TrainData", "TestData"])
+if input_mode == "Built-in Demo Samples (samples/)":
+    img_dir = os.path.join("samples", "img")
+    mask_dir = os.path.join("samples", "mask")
+    img_files = sorted(glob.glob(os.path.join(img_dir, "*.h5"))) if os.path.exists(img_dir) else []
+    if img_files:
+        chosen = st.sidebar.selectbox("Select Demo Patch:", [os.path.basename(p) for p in img_files])
+        img_p = os.path.join(img_dir, chosen)
+        mask_p = os.path.join(mask_dir, chosen.replace("image_", "mask_"))
+        raw_img, gt_mask = read_h5_image_and_mask(img_p, mask_p if os.path.exists(mask_p) else None)
+        sample_name = f"samples / {chosen}"
+    else:
+        st.sidebar.info("No demo patches found in samples/. Switch to 'Upload .h5 File'.")
+elif input_mode == "Local Dataset Folder (data/)":
+    split_opt = st.sidebar.selectbox("Dataset Split:", ["ValidData", "TrainData", "TestData"])
     split_dir = resolve_split_path("data", split_opt)
     img_dir = os.path.join(split_dir, "img")
     mask_dir = os.path.join(split_dir, "mask")
-    if os.path.exists(img_dir):
-        img_files = sorted(glob.glob(os.path.join(img_dir, "*.h5")))
-        if img_files:
-            chosen = st.sidebar.selectbox("Pilih Patch:", [os.path.basename(p) for p in img_files])
-            img_p = os.path.join(img_dir, chosen)
-            mask_p = os.path.join(mask_dir, chosen.replace("image_", "mask_"))
-            raw_img, gt_mask = read_h5_image_and_mask(img_p, mask_p if os.path.exists(mask_p) else None)
-            sample_name = f"{split_opt} / {chosen}"
-        else:
-            st.sidebar.warning(f"Tidak ada file .h5 di {img_dir}.")
+    img_files = sorted(glob.glob(os.path.join(img_dir, "*.h5"))) if os.path.exists(img_dir) else []
+    if img_files:
+        chosen = st.sidebar.selectbox("Select Patch:", [os.path.basename(p) for p in img_files])
+        img_p = os.path.join(img_dir, chosen)
+        mask_p = os.path.join(mask_dir, chosen.replace("image_", "mask_"))
+        raw_img, gt_mask = read_h5_image_and_mask(img_p, mask_p if os.path.exists(mask_p) else None)
+        sample_name = f"{split_opt} / {chosen}"
     else:
-        st.sidebar.info(f"Folder {img_dir} belum tersedia. Gunakan opsi 'Unggah File .h5' di atas.")
+        st.sidebar.info(f"No .h5 files found in {img_dir}. Use Built-in Demo Samples or Upload .h5 File.")
 else:
-    up_img = st.sidebar.file_uploader("Unggah Citra (image_*.h5):", type=["h5"])
-    up_mask = st.sidebar.file_uploader("Unggah Ground Truth Mask opsional (mask_*.h5):", type=["h5"])
+    up_img = st.sidebar.file_uploader("Upload Image Patch (image_*.h5):", type=["h5"])
+    up_mask = st.sidebar.file_uploader("Upload Ground Truth Mask (mask_*.h5, optional):", type=["h5"])
     if up_img is not None:
         raw_img, gt_mask = read_h5_image_and_mask(up_img, up_mask)
-        sample_name = up_img.name
+        sample_name = f"Upload: {up_img.name}"
 
-# ----------------- HEADER -----------------
-st.markdown('<div class="hero-title">🛰️ Landslide4Sense — Semantic Landslide Detection</div>', unsafe_allow_html=True)
+# ----------------- MASTHEAD & STATUS STRIP -----------------
 st.markdown(
-    '<div class="hero-subtitle">Multi-Channel Sentinel-2 + ALOS PALSAR Segmentation | '
-    'U-Net, ResU-Net, SMP Transfer Learning, & TorchGeo SSL4EO-S12</div>',
+    """
+    <div class="eo-masthead">
+        <div class="eo-kicker">Earth Observation Segmentation Workbench</div>
+        <h1 class="eo-title">Landslide4Sense Detection</h1>
+        <p class="eo-subtitle">
+            Sentinel-2 Multispectral (12 Bands) + ALOS PALSAR Topography (Slope, DEM)
+            across U-Net, ResU-Net, SMP SegFormer (MiT-B2), and TorchGeo SSL4EO-S12
+        </p>
+    </div>
+    """,
     unsafe_allow_html=True,
 )
 
-badge_status = (
-    f"Checkpoint Aktif (Val F1={model_meta['best_f1']:.4f})"
+status_txt = (
+    f"Checkpoint Active (Val F1 {model_meta['best_f1']:.4f})"
     if model_meta.get("has_weights") and model_meta.get("best_f1") is not None
-    else ("Checkpoint Aktif" if model_meta.get("has_weights") else "Mode Demo (Belum Terlatih)")
+    else ("Checkpoint Active" if model_meta.get("has_weights") else "Demo Mode (Untrained)")
 )
 st.markdown(
-    f'<span class="badge-pill">Model: {model_meta["model_name"]}</span>'
-    f'<span class="badge-pill">Band Mode: {model_meta["band_mode"]} ({model_meta["in_channels"]} ch)</span>'
-    f'<span class="badge-pill">TTA: {tta_mode}</span>'
-    f'<span class="badge-pill">{badge_status}</span>',
+    f"""
+    <div class="eo-status-strip">
+        <span><strong>MODEL</strong> {model_meta["model_name"]}</span>
+        <span><strong>BANDS</strong> {model_meta["band_mode"]} ({model_meta["in_channels"]}ch)</span>
+        <span><strong>TTA</strong> {tta_mode}</span>
+        <span><strong>THRESHOLD</strong> {threshold:.2f}</span>
+        <span><strong>STATUS</strong> {status_txt}</span>
+        <span><strong>PATCH</strong> {sample_name}</span>
+    </div>
+    """,
     unsafe_allow_html=True,
 )
 
 # ----------------- MAIN TABS -----------------
 tab_infer, tab_compare, tab_bench, tab_docs = st.tabs([
-    "🔍 Inferensi & Peta Error Spasial",
-    "⚖️ Perbandingan 2 Model",
-    "🏆 Benchmark & Galeri Analisis",
-    "📖 Metodologi & Band Satelit",
+    "Segmentation & Error Analysis",
+    "Side-by-Side Comparison",
+    "Benchmark & Training Curves",
+    "Methodology & Band Spec",
 ])
 
 with tab_infer:
     if raw_img is None:
-        st.info("Pilih patch dari sidebar atau unggah file `.h5` (128×128×14) untuk memulai deteksi longsor.")
+        st.info("Select a patch from the sidebar or upload an `.h5` file (128x128x14) to run segmentation.")
     else:
         res = predict_single_patch(
             model=model,
@@ -352,43 +494,42 @@ with tab_infer:
         slope_map = raw_img[:, :, 12] if raw_img.shape[-1] >= 14 else np.zeros((128, 128))
         dem_map = raw_img[:, :, 13] if raw_img.shape[-1] >= 14 else np.zeros((128, 128))
 
-        # Section 1: KPI Metrics & Area Calculator
-        st.markdown(f"#### Ringkasan Deteksi — `{sample_name}`")
         if gt_mask is not None:
             pm = calculate_patch_metrics(pred_mask, gt_mask)
-            c1, c2, c3, c4, c5, c6 = st.columns(6)
-            c1.metric("F1-Score", f"{pm['f1']:.4f}")
-            c2.metric("IoU (Jaccard)", f"{pm['iou']:.4f}")
-            c3.metric("Precision", f"{pm['precision']:.4f}")
-            c4.metric("Recall", f"{pm['recall']:.4f}")
-            c5.metric("Luas Prediksi", f"{area_info['area_hectares']:.2f} Ha", f"{area_info['area_m2']:,.0f} m²")
-            c6.metric("Luas Aktual (GT)", f"{pm['gt_area_ha']:.2f} Ha", f"{pm['gt_pixel_pct']:.2f}% piksel")
+            render_kpi_grid([
+                {"label": "F1-Score", "value": f"{pm['f1']:.4f}", "sub": f"Threshold {threshold:.2f}"},
+                {"label": "IoU (Jaccard)", "value": f"{pm['iou']:.4f}", "sub": "Spatial overlap"},
+                {"label": "Precision", "value": f"{pm['precision']:.4f}", "sub": f"TP {pm['tp']:,} | FP {pm['fp']:,}"},
+                {"label": "Recall", "value": f"{pm['recall']:.4f}", "sub": f"FN {pm['fn']:,}"},
+                {"label": "Predicted Area", "value": f"{area_info['area_hectares']:.2f} Ha", "sub": f"{area_info['area_m2']:,.0f} m²"},
+                {"label": "Ground Truth Area", "value": f"{pm['gt_area_ha']:.2f} Ha", "sub": f"{pm['gt_pixel_pct']:.2f}% pixels"},
+            ])
         else:
-            c1, c2, c3, c4 = st.columns(4)
-            c1.metric("Piksel Longsor", f"{area_info['landslide_pixels']:,}")
-            c2.metric("Persentase Area", f"{area_info['area_pct']:.2f}%")
-            c3.metric("Estimasi Luas (m²)", f"{area_info['area_m2']:,.0f} m²")
-            c4.metric("Estimasi Luas (Ha)", f"{area_info['area_hectares']:.2f} Ha")
+            render_kpi_grid([
+                {"label": "Landslide Pixels", "value": f"{area_info['landslide_pixels']:,}", "sub": "Out of 16,384 px"},
+                {"label": "Affected Area", "value": f"{area_info['area_pct']:.2f}%", "sub": "Patch coverage"},
+                {"label": "Area (m²)", "value": f"{area_info['area_m2']:,.0f}", "sub": "10m pixel spacing"},
+                {"label": "Area (Hectares)", "value": f"{area_info['area_hectares']:.2f} Ha", "sub": "Estimated extent"},
+            ])
 
-        # Section 2: Segmentation Output, Probability Heatmap & Spatial Error Analysis Map
-        st.markdown("#### 1. Hasil Segmentasi, Probability Heatmap, & Peta Analisis Error Spasial (TP / FP / FN)")
+        st.markdown('<div class="eo-section-head">1. Segmentation, Probability Heatmap &amp; Spatial Error Analysis (TP / FP / FN)</div>', unsafe_allow_html=True)
         col_a, col_b, col_c, col_d = st.columns(4)
         with col_a:
-            render_image_figure(prob_map, "Probability Heatmap [0–1]", cmap="inferno", vmin=0, vmax=1, colorbar=True)
+            render_image_figure(prob_map, "Probability Heatmap [0-1]", cmap="inferno", vmin=0, vmax=1, colorbar=True)
         with col_b:
-            render_image_figure(build_rgb_overlay(rgb_vis, pred_mask), f"RGB + Deteksi Overlay (Th={threshold:.2f})")
+            render_image_figure(build_rgb_overlay(rgb_vis, pred_mask), f"RGB + Overlay (Th={threshold:.2f})")
         with col_c:
             if gt_mask is not None:
                 render_image_figure(gt_mask, "Ground Truth Mask", cmap="gray", vmin=0, vmax=1)
             else:
-                render_image_figure(pred_mask, f"Predicted Binary Mask (Th={threshold:.2f})", cmap="Blues", vmin=0, vmax=1)
+                render_image_figure(pred_mask, f"Binary Prediction (Th={threshold:.2f})", cmap="Blues", vmin=0, vmax=1)
         with col_d:
             if gt_mask is not None:
                 err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
                 pm = calculate_patch_metrics(pred_mask, gt_mask)
                 fig_e, ax_e = plt.subplots(figsize=(4.2, 4.2))
                 ax_e.imshow(err_map)
-                ax_e.set_title("Spatial Error Map (TP / FP / FN)", fontsize=10.5, fontweight="bold")
+                ax_e.set_title("Spatial Error Map (TP / FP / FN)", fontsize=10, fontweight="bold")
                 handles = [
                     mpatches.Patch(color=(0.10, 0.92, 0.25), label=f"TP ({pm['tp']:,})"),
                     mpatches.Patch(color=(0.96, 0.15, 0.15), label=f"FP ({pm['fp']:,})"),
@@ -400,13 +541,25 @@ with tab_infer:
                 st.pyplot(fig_e)
                 plt.close(fig_e)
             else:
-                st.info("Unggah file `mask_*.h5` untuk menampilkan Peta Error Spasial (TP/FP/FN).")
+                st.info("Upload a ground truth `mask_*.h5` file to display the TP/FP/FN Spatial Error Map.")
 
-        # Section 3: Multi-Band Spectral & Topographic Diagnostics
-        st.markdown("#### 2. Diagnostik Multi-Kanal Satelit (Optik, Indeks Spektral, & Topografi)")
+        if gt_mask is not None:
+            st.markdown(
+                """
+                <div class="eo-legend-bar">
+                    <strong>Spatial Error Map Key:</strong> &nbsp;&nbsp;
+                    <span class="eo-swatch" style="background:#19EB40;"></span>True Positive (Correct) &nbsp;&nbsp;
+                    <span class="eo-swatch" style="background:#F52626;"></span>False Positive (False Alarm) &nbsp;&nbsp;
+                    <span class="eo-swatch" style="background:#FFDB0D;"></span>False Negative (Missed Landslide)
+                </div>
+                """,
+                unsafe_allow_html=True,
+            )
+
+        st.markdown('<div class="eo-section-head">2. Multi-Band Satellite &amp; Spectral Index Diagnostics</div>', unsafe_allow_html=True)
         s1, s2, s3 = st.columns(3)
         with s1:
-            render_image_figure(rgb_vis, "Sentinel-2 True Color RGB (B4-B3-B2)")
+            render_image_figure(rgb_vis, "True Color RGB (B4-B3-B2)")
         with s2:
             render_image_figure(fc_vis, "False Color NIR-R-G (B8-B4-B3)")
         with s3:
@@ -421,13 +574,13 @@ with tab_infer:
             render_image_figure(slope_map, "ALOS PALSAR Slope", cmap="magma", colorbar=True)
 
 with tab_compare:
-    st.markdown("### ⚖️ Perbandingan 2 Model pada Patch yang Sama")
+    st.markdown("### Side-by-Side 2-Model Comparison")
     if raw_img is None:
-        st.info("Pilih atau unggah patch `.h5` di sidebar terlebih dahulu.")
+        st.info("Select or upload an `.h5` patch from the sidebar first.")
     elif len(available_checkpoints) < 2:
         st.info(
-            "Simpan minimal 2 file checkpoint `.pt` di folder `outputs/` atau `weights/` "
-            "(misal ResU-Net vs SMP U-Net++ MiT-B2 atau TorchGeo SSL4EO) untuk membandingkan langsung."
+            "Place or upload at least 2 `.pt` checkpoints in `outputs/` or `weights/` "
+            "(for example ResU-Net vs SMP SegFormer MiT-B2 or TorchGeo SSL4EO) to compare side-by-side."
         )
     else:
         cc1, cc2 = st.columns(2)
@@ -440,61 +593,63 @@ with tab_compare:
                 m_obj, m_dev, m_meta = load_model_cached(mp, "resunet", "all14")
                 thr_use = float(m_meta.get("optimal_threshold", threshold))
                 r = predict_single_patch(
-                    m_obj, raw_img, m_dev,
+                    m_obj,
+                    raw_img,
+                    m_dev,
                     band_mode=m_meta["band_mode"],
                     stats_dict=m_meta.get("stats"),
                     threshold=thr_use,
                     tta_mode=tta_mode,
                 )
-                st.markdown(f"**{label}**: `{m_meta['model_name']}` ({m_meta['band_mode']}, Th={thr_use:.2f})")
+                st.markdown(f"**{label}:** `{m_meta['model_name']}` ({m_meta['band_mode']}, Th={thr_use:.2f})")
                 if gt_mask is not None:
                     pm = calculate_patch_metrics(r["pred_mask"], gt_mask)
-                    st.write(f"F1: **{pm['f1']:.4f}** | IoU: **{pm['iou']:.4f}** | Prec: **{pm['precision']:.4f}** | Rec: **{pm['recall']:.4f}**")
+                    st.write(f"F1: **{pm['f1']:.4f}** | IoU: **{pm['iou']:.4f}** | P: **{pm['precision']:.4f}** | R: **{pm['recall']:.4f}**")
                     render_image_figure(build_spatial_error_map(rgb_vis, gt_mask, r["pred_mask"]), f"{label} — Spatial Error (TP/FP/FN)")
                 else:
                     render_image_figure(build_rgb_overlay(rgb_vis, r["pred_mask"]), f"{label} — Overlay ({r['area_info']['area_hectares']:.2f} Ha)")
                 render_image_figure(r["prob_map"], f"{label} — Probability Heatmap", cmap="inferno", vmin=0, vmax=1, colorbar=True)
 
 with tab_bench:
-    st.markdown("### 🏆 Tabel Perbandingan Benchmark & Galeri Hasil")
+    st.markdown("### Multi-Model Benchmark & Training Curves")
     summary_csv = "outputs/benchmark_summary.csv"
     if os.path.exists(summary_csv):
-        st.dataframe(pd.read_csv(summary_csv), use_container_width=True)
+        st.dataframe(pd.read_csv(summary_csv), use_container_width=True, hide_index=True)
     else:
-        st.info("Belum ada `outputs/benchmark_summary.csv`. Jalankan `src/run_experiments.py` atau `notebooks/Train_Colab.ipynb` untuk menghasilkan tabel benchmark lengkap.")
+        st.info("No `outputs/benchmark_summary.csv` found yet. Run `notebooks/Train_Colab.ipynb` or `src/run_experiments.py` to populate benchmark results.")
 
     cmp_png = "outputs/benchmark_comparison.png"
     if os.path.exists(cmp_png):
-        st.image(cmp_png, caption="Benchmark Perbandingan Multi-Model", use_container_width=True)
+        st.image(cmp_png, caption="Multi-Model Benchmark Comparison", use_container_width=True)
 
     hist_csvs = sorted(glob.glob("outputs/**/history.csv", recursive=True))
     if hist_csvs:
-        st.markdown("#### 📈 Kurva Progresi Training per Eksperimen")
-        sel_hist = st.selectbox("Pilih file history.csv:", hist_csvs)
+        st.markdown("#### Training Curves per Experiment")
+        sel_hist = st.selectbox("Select history.csv:", hist_csvs)
         df_h = pd.read_csv(sel_hist)
         st.line_chart(df_h.set_index("epoch")[["train_loss", "val_loss", "val_f1", "val_iou"]])
 
 with tab_docs:
-    st.markdown("### 📖 Spesifikasi Dataset, Band Spektral, & Arsitektur")
+    st.markdown("### Dataset, Band Specification & Architectures")
     st.markdown(
         """
-        - **Paper Acuan (Scopus Q1)**: Ghorbanzadeh et al. (2022), *Landslide4Sense: Reference Benchmark Data and Deep Learning Models for Landslide Detection*, IEEE TGRS Vol. 60.
-        - **4 Keluarga Arsitektur yang Dibandingkan**:
-          1. **U-Net (Scratch)**: 4-level `[32, 64, 128, 256]` + bottleneck `512`.
-          2. **ResU-Net (Scratch)**: Blok konvolusi diganti *Residual Blocks* (`Conv3×3-BN-ReLU-Conv3×3-BN + 1×1 shortcut`).
-          3. **SMP Transfer Learning (`SegFormer` + `MiT-B2`, plus `UnetPlusPlus + ResNet34`)**: Encoder Mix Transformer (*SegFormer*) pretrained dari `segmentation_models_pytorch`.
-          4. **TorchGeo Transfer Learning (`ResNet50 SSL4EO-S12` + U-Net)**: Encoder ResNet-50 yang dilatih secara *self-supervised* (MoCo v2) langsung pada jutaan citra **Sentinel-2 multispektral**, dengan pemetaan bobot kanal konvolusi pertama sesuai panjang gelombang Sentinel-2.
-        - **Konfigurasi Band & Indeks Spektral**:
-          - `all14`: 12 band Sentinel-2 (`B1–B12`) + ALOS PALSAR `Slope` & `DEM`.
-          - `spectral17`: `all14` + **NDVI** (hilangnya vegetasi), **NDWI** (pemisahan air), **BSI** (*Bare Soil Index* untuk tanah/batuan terbuka bekas longsor).
-          - `core11`: Membuang band atmosfer 60m (`B1, B9, B10`), menyisakan 11 band resolusi 10–20m + topografi.
-          - `optical12`: Ablasi tanpa kanal topografi `Slope` & `DEM`.
-        - **Evaluasi**: Menggunakan **Test-Time Augmentation (TTA)** + **Threshold Tuning** pada `ValidData` (dikunci ke `TestData`) dan **Global TP/FP/FN** untuk menghindari bias patch kosong pada kelas longsor (~1,71%).
+        - **Primary Reference (Scopus Q1)**: Ghorbanzadeh et al. (2022), *Landslide4Sense: Reference Benchmark Data and Deep Learning Models for Landslide Detection*, IEEE TGRS Vol. 60.
+        - **4 Model Families**:
+          1. **U-Net (Scratch)**: 4-level `[32, 64, 128, 256]` + `512` bottleneck.
+          2. **ResU-Net (Scratch)**: Residual Blocks (`Conv3x3-BN-ReLU-Conv3x3-BN + 1x1 shortcut`).
+          3. **SMP Transfer Learning (`SegFormer` + `MiT-B2`, plus `UnetPlusPlus + ResNet34`)**: Pretrained encoders via `segmentation_models_pytorch`.
+          4. **TorchGeo Transfer Learning (`ResNet50 SSL4EO-S12` + U-Net)**: ResNet-50 self-supervised on Sentinel-2 multispectral imagery with wavelength-aligned `conv1` adaptation.
+        - **Band Modes**:
+          - `all14`: 12 Sentinel-2 bands (`B1-B12`) + ALOS PALSAR `Slope` & `DEM`.
+          - `spectral17`: `all14` + **NDVI**, **NDWI**, **BSI**.
+          - `core11`: Drops 60m atmospheric bands (`B1, B9, B10`).
+          - `optical12`: Optical bands only (ablation without `Slope` & `DEM`).
+        - **Evaluation Protocol**: **Test-Time Augmentation (TTA)** + **Threshold Tuning** locked on `ValidData` and **Global TP/FP/FN** accumulation.
         """
     )
     band_df = pd.DataFrame({
-        "Indeks": list(range(14)) + [14, 15, 16],
-        "Nama Kanal": BAND_NAMES_14 + SPECTRAL_INDEX_NAMES,
-        "Kategori": ["Sentinel-2 Optik"] * 12 + ["ALOS PALSAR Topografi"] * 2 + ["Indeks Spektral Turunan (spectral17)"] * 3,
+        "Index": list(range(14)) + [14, 15, 16],
+        "Channel": BAND_NAMES_14 + SPECTRAL_INDEX_NAMES,
+        "Category": ["Sentinel-2 Optical"] * 12 + ["ALOS PALSAR Topography"] * 2 + ["Engineered Spectral Index (spectral17)"] * 3,
     })
     st.dataframe(band_df, use_container_width=True, hide_index=True)

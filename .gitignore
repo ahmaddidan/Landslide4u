@@ -12,6 +12,12 @@ data/
 *.zip
 *.tar.gz
 
+# Keep lightweight built-in demo patches for Streamlit Community Cloud
+!samples/
+!samples/img/
+!samples/mask/
+!samples/**/*.h5
+
 # Model Checkpoints & Large Training Artifacts (GitHub 100MB limit; store in Drive / HF Hub)
 outputs/
 weights/

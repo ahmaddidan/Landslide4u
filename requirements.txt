@@ -1,19 +1,13 @@
-# Landslide4Sense Deep Learning Project (Python 3.10+)
-# Supports 4 models (U-Net, ResU-Net, SMP Transfer Learning, TorchGeo SSL4EO-S12)
-# + TTA evaluation, Spatial Error Analysis, and Streamlit / Hugging Face Spaces Web App
-
-torch>=2.0.0
-torchvision>=0.15.0
+# Lean CPU Dependencies for Streamlit Community Cloud (app/streamlit_app.py)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2.0
+torchvision>=0.17.0
 timm>=1.0.0
 segmentation-models-pytorch>=0.3.3
-torchgeo>=0.5.0
 h5py>=3.8.0
-numpy>=1.23.0
+numpy>=1.24.0
 pandas>=2.0.0
 pyyaml>=6.0
-scipy>=1.10.0
-scikit-learn>=1.2.0
 matplotlib>=3.7.0
-streamlit>=1.35.0
-tqdm>=4.65.0
+streamlit>=1.38.0
 huggingface-hub>=0.24.0
