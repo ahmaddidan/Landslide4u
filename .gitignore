@@ -1,0 +1,27 @@
+# Python & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Datasets (large HDF5/ZIP files - downloaded via Zenodo or cached in Google Drive)
+data/
+*.h5
+*.zip
+*.tar.gz
+
+# Model Checkpoints & Large Training Artifacts (GitHub 100MB limit; store in Drive / HF Hub)
+outputs/
+weights/
+*.pt
+*.pth
+*.onnx
+*.ckpt
+
+# Jupyter & OS
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+*.log

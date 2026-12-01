@@ -1,0 +1,42 @@
+# Ablation A1: ResU-Net without DEM & Slope (12 Sentinel-2 optical channels only)
+experiment_name: "a1_resunet_12ch"
+seed: 42
+
+model:
+  name: "resunet"
+  in_channels: 12
+  out_channels: 1
+  features: [32, 64, 128, 256]
+  bottleneck_dim: 512
+  dropout: 0.1
+
+dataset:
+  data_dir: "data"
+  train_split: "TrainData"
+  valid_split: "ValidData"
+  test_split: "TestData"
+  band_mode: "optical12"
+  use_outlier_clip: true
+  clip_percentiles: [0.5, 99.5]
+
+training:
+  epochs: 80
+  batch_size: 16
+  lr: 0.0005
+  encoder_lr_mult: 1.0
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  amp: true
+  patience: null
+  loss:
+    type: "bce_dice"
+    bce_weight: 1.0
+    dice_weight: 1.0
+    smooth: 1.0
+  scheduler:
+    type: "cosine"
+    min_lr: 0.000005
+  threshold: 0.5
+
+paths:
+  output_dir: "outputs"

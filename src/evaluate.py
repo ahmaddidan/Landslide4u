@@ -1,0 +1,301 @@
+"""
+Evaluation Engine with Test-Time Augmentation (TTA), Validation Threshold Tuning,
+TestData Scoring, Probability Heatmaps, & Spatial Error Analysis Maps (TP / FP / FN).
+"""
+
+import os
+import sys
+
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
+import json
+import h5py
+import argparse
+import numpy as np
+import pandas as pd
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import torch
+from torch.utils.data import DataLoader
+from typing import Dict, Any, Optional, List
+
+from src.dataset import LandslideDataset
+from src.inference import load_model_from_checkpoint, predict_with_tta
+from src.metrics import GlobalMetricsAccumulator, find_optimal_threshold
+from src.analysis import (
+    plot_spatial_error_panel,
+    plot_multiband_diagnostics,
+    plot_threshold_sensitivity,
+)
+
+
+def collect_split_predictions(
+    model: torch.nn.Module,
+    dataloader: DataLoader,
+    device: torch.device,
+    tta_mode: str = "d4_4x",
+) -> tuple:
+    model.eval()
+    all_probs: List[np.ndarray] = []
+    all_targets: List[np.ndarray] = []
+    use_amp = (device.type == "cuda")
+
+    with torch.no_grad():
+        for imgs, masks in dataloader:
+            imgs = imgs.to(device, non_blocking=True)
+            probs = predict_with_tta(model, imgs, tta_mode=tta_mode, use_amp=use_amp)
+            all_probs.append(probs.cpu().numpy())
+            all_targets.append(masks.numpy())
+
+    return all_probs, all_targets
+
+
+def compute_metrics_from_arrays(
+    all_probs: List[np.ndarray],
+    all_targets: List[np.ndarray],
+    threshold: float = 0.5,
+) -> Dict[str, Any]:
+    acc = GlobalMetricsAccumulator(threshold=threshold)
+    for p, t in zip(all_probs, all_targets):
+        acc.update(torch.from_numpy(p), torch.from_numpy(t), is_logits=False)
+    m = acc.compute()
+    m["threshold"] = float(threshold)
+    return m
+
+
+def export_visual_analysis(
+    model: torch.nn.Module,
+    dataset: LandslideDataset,
+    device: torch.device,
+    output_dir: str,
+    split_label: str,
+    threshold: float = 0.5,
+    tta_mode: str = "d4_4x",
+    max_samples: int = 4,
+):
+    os.makedirs(output_dir, exist_ok=True)
+    model.eval()
+    saved_paths = []
+    shown = 0
+
+    for idx in range(len(dataset)):
+        info = dataset.samples[idx]
+        with h5py.File(info["img"], "r") as hf:
+            raw_img = np.array(hf["img" if "img" in hf else list(hf.keys())[0]], dtype=np.float32)
+
+        gt_mask = None
+        if info["mask"] is not None and os.path.exists(info["mask"]):
+            with h5py.File(info["mask"], "r") as hf:
+                m = np.array(hf["mask" if "mask" in hf else list(hf.keys())[0]], dtype=np.float32)
+            gt_mask = (np.nan_to_num(m, nan=0.0) > 0.5).astype(np.float32)
+            # Prioritize informative patches containing landslide pixels
+            if gt_mask.sum() < 20:
+                continue
+
+        img_tensor, _ = dataset[idx]
+        x = img_tensor.unsqueeze(0).to(device)
+        prob_map = predict_with_tta(model, x, tta_mode=tta_mode, use_amp=(device.type == "cuda"))[0, 0].cpu().numpy()
+        pred_mask = (prob_map >= threshold).astype(np.float32)
+
+        sample_id = info["id"]
+        err_path = os.path.join(output_dir, f"{split_label}_spatial_error_id{sample_id}.png")
+        fig = plot_spatial_error_panel(
+            raw_img_14ch=raw_img,
+            gt_mask=gt_mask,
+            prob_map=prob_map,
+            pred_mask=pred_mask,
+            title=f"{split_label} Patch #{sample_id} | TTA={tta_mode} | Threshold={threshold:.2f}",
+            threshold=threshold,
+            save_path=err_path,
+        )
+        plt.close(fig)
+        saved_paths.append(err_path)
+
+        # Save multi-band spectral diagnostics for the first landslide patch
+        if shown == 0:
+            diag_path = os.path.join(output_dir, f"{split_label}_multiband_diagnostics_id{sample_id}.png")
+            fig_d = plot_multiband_diagnostics(
+                raw_img_14ch=raw_img,
+                gt_mask=gt_mask,
+                title=f"{split_label} Patch #{sample_id} — Spectral Indices & Topography",
+                save_path=diag_path,
+            )
+            plt.close(fig_d)
+            saved_paths.append(diag_path)
+
+        shown += 1
+        if shown >= max_samples:
+            break
+
+    return saved_paths
+
+
+def evaluate_checkpoint(
+    checkpoint_path: str,
+    data_dir: Optional[str] = None,
+    output_dir: Optional[str] = None,
+    tta_mode: str = "d4_4x",
+    tune_threshold: bool = True,
+    fixed_threshold: float = 0.5,
+    export_plots: bool = True,
+    max_plot_samples: int = 4,
+) -> Dict[str, Any]:
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    print(f"[*] Loading checkpoint: {checkpoint_path} (device={device})")
+    model, meta = load_model_from_checkpoint(checkpoint_path, device=device)
+
+    config = meta["config"]
+    ds_cfg = config.get("dataset", {})
+    resolved_data_dir = data_dir or ds_cfg.get("data_dir", "data")
+    band_mode = meta["band_mode"]
+    stats_dict = meta["stats"]
+    use_clip = bool(ds_cfg.get("use_outlier_clip", True))
+
+    exp_dir = output_dir or os.path.dirname(os.path.abspath(checkpoint_path))
+    analysis_dir = os.path.join(exp_dir, "analysis")
+    os.makedirs(analysis_dir, exist_ok=True)
+
+    valid_ds = LandslideDataset(
+        data_dir=resolved_data_dir,
+        split=ds_cfg.get("valid_split", "ValidData"),
+        band_mode=band_mode,
+        is_train=False,
+        stats_dict=stats_dict,
+        use_outlier_clip=use_clip,
+    )
+    test_ds = LandslideDataset(
+        data_dir=resolved_data_dir,
+        split=ds_cfg.get("test_split", "TestData"),
+        band_mode=band_mode,
+        is_train=False,
+        stats_dict=stats_dict,
+        use_outlier_clip=use_clip,
+    )
+
+    batch_size = int(config.get("training", {}).get("batch_size", 16))
+    valid_loader = DataLoader(valid_ds, batch_size=batch_size, shuffle=False, num_workers=0)
+    test_loader = DataLoader(test_ds, batch_size=batch_size, shuffle=False, num_workers=0)
+
+    # 1. Evaluate ValidData WITHOUT TTA vs WITH TTA
+    print(f"[*] Evaluating ValidData ({len(valid_ds)} patches) without TTA...")
+    val_probs_no_tta, val_targs = collect_split_predictions(model, valid_loader, device, tta_mode="none")
+    val_metrics_no_tta = compute_metrics_from_arrays(val_probs_no_tta, val_targs, threshold=fixed_threshold)
+
+    print(f"[*] Evaluating ValidData ({len(valid_ds)} patches) WITH TTA ({tta_mode})...")
+    val_probs_tta, _ = collect_split_predictions(model, valid_loader, device, tta_mode=tta_mode)
+    val_metrics_tta_05 = compute_metrics_from_arrays(val_probs_tta, val_targs, threshold=fixed_threshold)
+
+    # 2. Threshold tuning strictly on ValidData (TTA probabilities)
+    optimal_threshold = fixed_threshold
+    val_metrics_tuned = val_metrics_tta_05
+    sweep_rows = []
+    if tune_threshold:
+        optimal_threshold, val_metrics_tuned, sweep_rows = find_optimal_threshold(val_probs_tta, val_targs)
+        pd.DataFrame(sweep_rows).to_csv(os.path.join(analysis_dir, "threshold_sweep_valid.csv"), index=False)
+        if export_plots:
+            fig_t = plot_threshold_sensitivity(
+                sweep_rows=sweep_rows,
+                best_threshold=optimal_threshold,
+                title=f"Validation Threshold Sensitivity ({meta['model_name']}, {band_mode}, TTA={tta_mode})",
+                save_path=os.path.join(analysis_dir, "threshold_sensitivity.png"),
+            )
+            plt.close(fig_t)
+
+        # Persist optimal threshold back into checkpoint for web app & deployment
+        chkpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+        if isinstance(chkpt, dict) and "model_state_dict" in chkpt:
+            chkpt["optimal_threshold"] = optimal_threshold
+            torch.save(chkpt, checkpoint_path)
+
+    print("=" * 68)
+    print(f"VALIDATION COMPARISON ({meta['model_name']} | {band_mode}):")
+    print(f"  No-TTA (Th=0.50)       -> F1: {val_metrics_no_tta['f1']:.4f} | IoU: {val_metrics_no_tta['iou']:.4f} | P: {val_metrics_no_tta['precision']:.4f} | R: {val_metrics_no_tta['recall']:.4f}")
+    print(f"  TTA={tta_mode:<5} (Th=0.50)   -> F1: {val_metrics_tta_05['f1']:.4f} | IoU: {val_metrics_tta_05['iou']:.4f} | P: {val_metrics_tta_05['precision']:.4f} | R: {val_metrics_tta_05['recall']:.4f}")
+    print(f"  TTA={tta_mode:<5} (Th={optimal_threshold:.2f}*)  -> F1: {val_metrics_tuned['f1']:.4f} | IoU: {val_metrics_tuned['iou']:.4f} | P: {val_metrics_tuned['precision']:.4f} | R: {val_metrics_tuned['recall']:.4f}")
+    print("=" * 68)
+
+    # 3. Evaluate TestData using locked optimal threshold from ValidData
+    test_metrics_no_tta = None
+    test_metrics_tta = None
+    if len(test_ds) > 0 and test_ds.has_masks:
+        print(f"[*] Evaluating TestData ({len(test_ds)} patches) with locked threshold t*={optimal_threshold:.2f} ...")
+        test_probs_no_tta, test_targs = collect_split_predictions(model, test_loader, device, tta_mode="none")
+        test_metrics_no_tta = compute_metrics_from_arrays(test_probs_no_tta, test_targs, threshold=optimal_threshold)
+
+        test_probs_tta, _ = collect_split_predictions(model, test_loader, device, tta_mode=tta_mode)
+        test_metrics_tta = compute_metrics_from_arrays(test_probs_tta, test_targs, threshold=optimal_threshold)
+
+        print("=" * 68)
+        print(f"TESTDATA RESULTS ({len(test_ds)} patches | locked t*={optimal_threshold:.2f}):")
+        print(f"  No-TTA     -> F1: {test_metrics_no_tta['f1']:.4f} | IoU: {test_metrics_no_tta['iou']:.4f} | P: {test_metrics_no_tta['precision']:.4f} | R: {test_metrics_no_tta['recall']:.4f}")
+        print(f"  TTA={tta_mode:<5} -> F1: {test_metrics_tta['f1']:.4f} | IoU: {test_metrics_tta['iou']:.4f} | P: {test_metrics_tta['precision']:.4f} | R: {test_metrics_tta['recall']:.4f}")
+        print(f"  Confusion  -> TP: {test_metrics_tta['tp']:,} | FP: {test_metrics_tta['fp']:,} | FN: {test_metrics_tta['fn']:,} | TN: {test_metrics_tta['tn']:,}")
+        print("=" * 68)
+    else:
+        print("[Info] TestData has no ground-truth masks; skipping quantitative TestData scoring.")
+
+    # 4. Generate Spatial Error Maps (TP/FP/FN), Probability Heatmaps, & Multi-Band Diagnostics
+    saved_figs = []
+    if export_plots:
+        target_ds = test_ds if (len(test_ds) > 0 and test_ds.has_masks) else valid_ds
+        target_name = "TestData" if target_ds is test_ds else "ValidData"
+        saved_figs = export_visual_analysis(
+            model=model,
+            dataset=target_ds,
+            device=device,
+            output_dir=analysis_dir,
+            split_label=target_name,
+            threshold=optimal_threshold,
+            tta_mode=tta_mode,
+            max_samples=max_plot_samples,
+        )
+        print(f"[*] Exported {len(saved_figs)} spatial error / heatmap / spectral diagnostic plots to {analysis_dir}")
+
+    report = {
+        "checkpoint": checkpoint_path,
+        "model_name": meta["model_name"],
+        "band_mode": band_mode,
+        "in_channels": meta["in_channels"],
+        "tta_mode": tta_mode,
+        "optimal_threshold": optimal_threshold,
+        "valid_no_tta": val_metrics_no_tta,
+        "valid_tta_05": val_metrics_tta_05,
+        "valid_tta_tuned": val_metrics_tuned,
+        "test_no_tta": test_metrics_no_tta,
+        "test_tta_tuned": test_metrics_tta,
+        "saved_figures": saved_figs,
+    }
+    report_path = os.path.join(analysis_dir, "evaluation_report.json")
+    with open(report_path, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+    print(f"[*] Saved complete evaluation report to: {report_path}")
+
+    return report
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Evaluate Landslide4Sense Checkpoint with TTA & Spatial Error Analysis")
+    parser.add_argument("--checkpoint", type=str, required=True, help="Path to best_model.pt checkpoint")
+    parser.add_argument("--data-dir", type=str, default=None, help="Override data root directory")
+    parser.add_argument("--output-dir", type=str, default=None, help="Directory to store evaluation outputs")
+    parser.add_argument("--tta", type=str, default="d4_4x", choices=["none", "d4_4x", "d4_8x"], help="TTA mode")
+    parser.add_argument("--no-tune", action="store_true", help="Disable validation threshold tuning (keep 0.5)")
+    parser.add_argument("--threshold", type=float, default=0.5, help="Default fixed threshold")
+    parser.add_argument("--max-plots", type=int, default=4, help="Max spatial error maps to export")
+    args = parser.parse_args()
+
+    evaluate_checkpoint(
+        checkpoint_path=args.checkpoint,
+        data_dir=args.data_dir,
+        output_dir=args.output_dir,
+        tta_mode=args.tta,
+        tune_threshold=not args.no_tune,
+        fixed_threshold=args.threshold,
+        export_plots=True,
+        max_plot_samples=args.max_plots,
+    )
+
+
+if __name__ == "__main__":
+    main()

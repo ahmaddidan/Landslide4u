@@ -1,0 +1,13 @@
+# Optimized CPU dependencies for Hugging Face Spaces (16 GB RAM Free Tier)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch>=2.2.0
+torchvision>=0.17.0
+timm>=1.0.0
+segmentation-models-pytorch>=0.3.3
+h5py>=3.8.0
+numpy>=1.24.0
+pandas>=2.0.0
+pyyaml>=6.0
+matplotlib>=3.7.0
+streamlit>=1.38.0
+huggingface-hub>=0.24.0

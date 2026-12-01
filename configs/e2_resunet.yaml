@@ -1,0 +1,43 @@
+# Experiment E2: Proposed ResU-Net (From Scratch, 14 channels, BCE + Batch Dice)
+# 80 epochs x 238 steps/epoch = ~19,040 iterations (> 1,000 iterations), patience disabled
+experiment_name: "e2_resunet"
+seed: 42
+
+model:
+  name: "resunet"
+  in_channels: 14
+  out_channels: 1
+  features: [32, 64, 128, 256]
+  bottleneck_dim: 512
+  dropout: 0.1
+
+dataset:
+  data_dir: "data"
+  train_split: "TrainData"
+  valid_split: "ValidData"
+  test_split: "TestData"
+  band_mode: "all14"
+  use_outlier_clip: true
+  clip_percentiles: [0.5, 99.5]
+
+training:
+  epochs: 80
+  batch_size: 16
+  lr: 0.0005
+  encoder_lr_mult: 1.0
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  amp: true
+  patience: null
+  loss:
+    type: "bce_dice"
+    bce_weight: 1.0
+    dice_weight: 1.0
+    smooth: 1.0
+  scheduler:
+    type: "cosine"
+    min_lr: 0.000005
+  threshold: 0.5
+
+paths:
+  output_dir: "outputs"

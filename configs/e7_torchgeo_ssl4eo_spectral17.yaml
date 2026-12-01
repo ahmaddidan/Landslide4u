@@ -1,0 +1,42 @@
+# Experiment E7: TorchGeo SSL4EO-S12 ResNet50-UNet with Spectral Indices (17 channels)
+experiment_name: "e7_torchgeo_ssl4eo_spectral17"
+seed: 42
+
+model:
+  name: "torchgeo_ssl4eo_unet"
+  weights_name: "SENTINEL2_ALL_MOCO"
+  pretrained: true
+  in_channels: 17
+  out_channels: 1
+  dropout: 0.1
+
+dataset:
+  data_dir: "data"
+  train_split: "TrainData"
+  valid_split: "ValidData"
+  test_split: "TestData"
+  band_mode: "spectral17"
+  use_outlier_clip: true
+  clip_percentiles: [0.5, 99.5]
+
+training:
+  epochs: 60
+  batch_size: 16
+  lr: 0.0004
+  encoder_lr_mult: 0.2
+  weight_decay: 0.0001
+  grad_clip: 1.0
+  amp: true
+  patience: null
+  loss:
+    type: "bce_dice"
+    bce_weight: 1.0
+    dice_weight: 1.0
+    smooth: 1.0
+  scheduler:
+    type: "cosine"
+    min_lr: 0.000005
+  threshold: 0.5
+
+paths:
+  output_dir: "outputs"
