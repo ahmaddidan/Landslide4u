@@ -1,0 +1,16 @@
+FROM python:3.10-slim
+
+WORKDIR /code
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt /code/requirements.txt
+RUN pip install --no-cache-dir -r /code/requirements.txt
+
+COPY . /code/
+
+EXPOSE 7860
+
+CMD ["marimo", "run", "app/marimo_app.py", "--host", "0.0.0.0", "--port", "7860", "--no-sandbox"]

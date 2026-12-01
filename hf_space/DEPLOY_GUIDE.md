@@ -1,49 +1,51 @@
-# Panduan Deploy Web App Streamlit ke Hugging Face Spaces (Gratis 16 GB RAM)
+# Panduan Deploy Web App Marimo ke Hugging Face Spaces
 
-Hugging Face Spaces (SDK: **Streamlit**) sangat direkomendasikan dibanding Streamlit Community Cloud karena memberikan **16 GB RAM & 2 vCPU gratis**, sehingga aman untuk memuat PyTorch + 4 model segmentasi sekaligus.
-
----
-
-## Langkah 1 — Buat Space Baru di Hugging Face
-1. Login ke [huggingface.co](https://huggingface.co) lalu buka **Spaces → Create new Space**.
-2. Isi pengaturan:
-   - **Space name**: `landslide4sense-detection`
-   - **License**: `mit`
-   - **Select the Space SDK**: pilih **Streamlit**
-   - **Hardware**: **CPU basic (2 vCPU · 16 GB RAM · Free)**
-   - **Visibility**: Public (agar dosen bisa langsung membuka URL-nya)
-3. Klik **Create Space**.
+> **Penting (Gratis vs Berbayar di Hugging Face Spaces):**
+> - Pada Hugging Face Spaces, **Docker SDK dengan Hardware `CPU basic (2 vCPU · 16 GB RAM)` adalah GRATIS (\$0/jam)**. Yang berbayar hanya jika memilih akselerator GPU (T4 / L4 / A10G) atau CPU upgrade.
+> - Mengapa harus **Docker SDK** dan bukan **Static SDK**? Karena *Static Marimo (WASM/Pyodide)* berjalan di browser tanpa PyTorch/h5py native, sedangkan proyek ini menjalankan inferensi PyTorch multi-kanal (`ResU-Net`, `SMP SegFormer`, `TorchGeo SSL4EO-S12`).
 
 ---
 
-## Langkah 2 — Siapkan Struktur File untuk Diunggah ke Space
-Salin file/folder berikut ke dalam repositori Space Anda (bisa lewat *Git* atau tombol **Files → Add file → Upload files** di browser):
+## Langkah 1 — Buat / Atur Space di Hugging Face
+1. Buka **[huggingface.co/new-space](https://huggingface.co/new-space)** (atau hapus Space `static` lama di Settings lalu buat ulang dengan nama `landslide4u`).
+2. Pilih konfigurasi:
+   - **Space name**: `landslide4u`
+   - **Select the Space SDK**: **Docker** (pilih *Blank* template)
+   - **Space hardware**: **CPU basic · 2 vCPU · 16 GB RAM · FREE**
+   - **Visibility**: **Public**
 
+---
+
+## Langkah 2 — Login Hugging Face di Terminal Lokal (Jika Ingin Auto-Deploy)
+1. Buat token bertipe **Write** di **[huggingface.co/settings/tokens](https://huggingface.co/settings/tokens)**.
+2. Login dari PowerShell:
+   ```powershell
+   py -3.10 -c "from huggingface_hub import login; login()"
+   ```
+
+---
+
+## Langkah 3 — Susunan File di Space
 ```text
-<root-space-anda>/
-├── README.md               <-- Salin dari hf_space/README.md (wajib ada header YAML sdk: streamlit!)
+<root-space>/
+├── Dockerfile              <-- Salin dari hf_space/Dockerfile
+├── README.md               <-- Salin dari hf_space/README.md (header sdk: docker, app_port: 7860)
 ├── requirements.txt        <-- Salin dari hf_space/requirements.txt
-├── .streamlit/
-│   └── config.toml         <-- Salin dari .streamlit/config.toml
 ├── app/
-│   └── streamlit_app.py    <-- Salin dari app/streamlit_app.py
+│   └── marimo_app.py       <-- Salin dari app/marimo_app.py
 ├── src/                    <-- Salin seluruh folder src/
 ├── data/
-│   └── ValidData/          <-- (Opsional) Masukkan 5–10 file sampel .h5 agar langsung bisa dicoba demo!
-└── weights/                <-- Masukkan file best_model.pt hasil training Colab (e1, e2, e3, e4)
+│   └── ValidData/          <-- (Opsional) Sampel .h5 untuk demo langsung
+└── weights/                <-- Bobot best_model.pt hasil training Colab (atau gunakan env HF_MODEL_REPO)
 ```
 
 ---
 
-## Langkah 3 — (Opsional) Jika File `.pt` > 50 MB, Gunakan Hugging Face Model Hub
-1. Jalankan **Sel 9** di `notebooks/Train_Colab.ipynb` untuk mengunggah semua file `*_best.pt` ke repo model Anda (misal `username-anda/landslide4sense-models`).
-2. Di halaman Space Anda, buka tab **Settings → Variables and secrets → New variable**:
-   - Name: `HF_MODEL_REPO`
-   - Value: `username-anda/landslide4sense-models`
-3. Aplikasi `app/streamlit_app.py` akan **otomatis mengunduh seluruh checkpoint `.pt`** dari Model Hub saat Space dinyalakan!
-
----
-
-## Langkah 4 — Akses & Bagikan URL Demo
-Setelah proses *Building* selesai (~2–3 menit), web app Anda akan aktif permanen di:
-`https://huggingface.co/spaces/<username-anda>/landslide4sense-detection`
+## Langkah 4 — Menjalankan Marimo Secara Lokal
+```powershell
+py -3.10 -m marimo run app/marimo_app.py --host 127.0.0.1 --port 7860
+```
+Untuk mode editor interaktif:
+```powershell
+py -3.10 -m marimo edit app/marimo_app.py
+```

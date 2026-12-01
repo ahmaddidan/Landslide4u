@@ -1,18 +1,17 @@
 ---
-title: Landslide4Sense Semantic Segmentation
+title: Landslide4Sense Semantic Segmentation (Marimo)
 emoji: 🛰️
 colorFrom: teal
 colorTo: blue
-sdk: streamlit
-sdk_version: 1.41.1
-app_file: app/streamlit_app.py
+sdk: docker
+app_port: 7860
 pinned: false
 license: mit
 ---
 
-# 🛰️ Landslide4Sense — Satellite Landslide Detection AI
+# 🛰️ Landslide4Sense — Satellite Landslide Detection AI (Marimo App)
 
-Interactive semantic segmentation web app for pixel-level landslide detection from multi-channel satellite imagery (**Sentinel-2 + ALOS PALSAR Slope & DEM**), built with PyTorch & Streamlit.
+Interactive reactive web application built with **Marimo** + **PyTorch** for pixel-level landslide detection from multi-channel satellite imagery (**Sentinel-2 + ALOS PALSAR Slope & DEM**).
 
 ### Supported Models
 1. **U-Net** (4-level baseline from scratch)
@@ -25,4 +24,3 @@ Interactive semantic segmentation web app for pixel-level landslide detection fr
 - **Test-Time Augmentation (TTA)** (`4x` / `8x` D4 dihedral ensemble)
 - **Probability Heatmap** & **Spatial Error Analysis Map (TP=Green, FP=Red, FN=Yellow)**
 - Automatic **Affected Landslide Area Calculator** ($\text{m}^2$ & Hectares)
-- **Side-by-Side 2-Model Comparison**
