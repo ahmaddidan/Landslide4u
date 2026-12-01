@@ -36,6 +36,25 @@ from src.losses import build_loss
 from src.metrics import GlobalMetricsAccumulator
 
 
+def _atomic_torch_save(payload: Dict[str, Any], target_path: str):
+    """
+    Crash-safe atomic checkpoint write (write to .tmp then os.replace) so a sudden
+    Google Colab disconnect mid-write never corrupts Drive checkpoints.
+    """
+    os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
+    tmp_path = f"{target_path}.tmp"
+    try:
+        torch.save(payload, tmp_path)
+        os.replace(tmp_path, target_path)
+    except Exception:
+        if os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
+        raise
+
+
 def set_seed(seed: int = 42):
     random.seed(seed)
     np.random.seed(seed)
@@ -448,14 +467,14 @@ def train(
                 "seed": seed,
                 "optimal_threshold": threshold,
             }
-            torch.save(best_payload, best_chkpt_path)
-            torch.save(best_payload, legacy_chkpt_path)
+            _atomic_torch_save(best_payload, best_chkpt_path)
+            _atomic_torch_save(best_payload, legacy_chkpt_path)
             print(f"  -> [SAVED BEST] Val F1: {best_f1:.4f} -> {best_chkpt_path}")
         else:
             patience_counter += 1
 
-        # Always save crash-resilient latest checkpoint every epoch
-        torch.save(
+        # Always save crash-resilient latest checkpoint every epoch (atomic write)
+        _atomic_torch_save(
             {
                 "epoch": epoch,
                 "best_epoch": best_epoch,

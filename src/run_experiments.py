@@ -78,6 +78,7 @@ def run_benchmark(
             primary = ev_report["test_tta_tuned"] or ev_report["valid_tta_tuned"]
             eval_split = "TestData" if ev_report["test_tta_tuned"] is not None else "ValidData"
 
+            eff = ev_report.get("model_efficiency", {})
             rows.append({
                 "experiment": exp_name,
                 "model": ev_report["model_name"],
@@ -91,9 +92,12 @@ def run_benchmark(
                 "iou": primary["iou"],
                 "precision": primary["precision"],
                 "recall": primary["recall"],
+                "params_m": eff.get("params_millions"),
+                "latency_ms": eff.get("latency_ms_per_patch"),
                 "valid_no_tta_f1": ev_report["valid_no_tta"]["f1"],
                 "valid_tta_f1": ev_report["valid_tta_tuned"]["f1"],
                 "checkpoint": tr_summary["best_checkpoint"],
+                "per_patch_csv": ev_report.get("per_patch_metrics_csv"),
             })
 
     df_raw = pd.DataFrame(rows)
@@ -116,6 +120,8 @@ def run_benchmark(
             "Experiment": exp,
             "Model": grp["model"].iloc[0],
             "Band Mode": f"{grp['band_mode'].iloc[0]} ({grp['channels'].iloc[0]}ch)",
+            "Params (M)": grp["params_m"].iloc[0],
+            "Latency (ms)": round(float(grp["latency_ms"].mean()), 2) if grp["latency_ms"].notna().any() else None,
             "Split": grp["eval_split"].iloc[0],
             "Seeds": n,
             "F1-Score": f"{f1_m:.4f} +/- {f1_s:.4f}" if n > 1 else f"{f1_m:.4f}",
@@ -138,6 +144,13 @@ def run_benchmark(
 
     md_text = "# Landslide4Sense Multi-Model Benchmark Summary\n\n"
     md_text += df_summary.to_markdown(index=False) + "\n\n"
+
+    # Run paired Wilcoxon signed-rank statistical significance test when >= 2 experiments exist
+    df_sig = _compute_statistical_significance(df_raw, output_dir=output_dir)
+    if df_sig is not None and len(df_sig) > 0:
+        md_text += "## Statistical Significance (Paired Wilcoxon Signed-Rank Test on Positive Patches)\n\n"
+        md_text += df_sig.to_markdown(index=False) + "\n\n"
+
     md_text += "## Raw Run Records\n\n" + df_raw.to_markdown(index=False) + "\n"
     with open(summary_md, "w", encoding="utf-8") as f:
         f.write(md_text)
@@ -162,6 +175,67 @@ def run_benchmark(
     print(df_summary.to_string(index=False))
     print("=" * 72)
     return df_summary
+
+
+def _compute_statistical_significance(df_raw: pd.DataFrame, output_dir: str) -> Optional[pd.DataFrame]:
+    """
+    Runs a paired Wilcoxon signed-rank test on per-patch F1 scores across all
+    landslide-positive patches comparing the top-performing experiment against
+    every other experiment. Saves `statistical_significance.csv`.
+    """
+    if len(df_raw) == 0 or df_raw["experiment"].nunique() < 2 or "per_patch_csv" not in df_raw.columns:
+        return None
+    try:
+        from scipy.stats import wilcoxon
+
+        best_per_exp = []
+        for exp_name, grp in df_raw.groupby("experiment", sort=False):
+            row = grp.sort_values("f1", ascending=False).iloc[0]
+            csv_p = row.get("per_patch_csv")
+            if csv_p and os.path.exists(csv_p):
+                best_per_exp.append((exp_name, float(row["f1"]), csv_p))
+
+        if len(best_per_exp) < 2:
+            return None
+
+        best_per_exp.sort(key=lambda item: item[1], reverse=True)
+        ref_exp, _, ref_csv = best_per_exp[0]
+        df_ref = pd.read_csv(ref_csv)
+        df_ref = df_ref[df_ref["gt_pixels"] > 0][["sample_id", "f1"]].rename(columns={"f1": "f1_ref"})
+
+        sig_rows = []
+        for cmp_exp, _, cmp_csv in best_per_exp[1:]:
+            df_cmp = pd.read_csv(cmp_csv)
+            df_cmp = df_cmp[df_cmp["gt_pixels"] > 0][["sample_id", "f1"]].rename(columns={"f1": "f1_cmp"})
+            merged = pd.merge(df_ref, df_cmp, on="sample_id", how="inner")
+            if len(merged) < 5:
+                continue
+            diffs = merged["f1_ref"].values - merged["f1_cmp"].values
+            delta_mean = float(np.mean(diffs))
+            if np.allclose(diffs, 0.0):
+                p_val = 1.0
+            else:
+                _, p_val = wilcoxon(diffs, zero_method="wilcox", alternative="two-sided")
+                p_val = float(p_val)
+            sig_rows.append({
+                "Reference (Best) Model": ref_exp,
+                "Compared Model": cmp_exp,
+                "Positive Patches (N)": int(len(merged)),
+                "Delta Mean Patch F1": round(delta_mean, 4),
+                "Wilcoxon p-value": round(p_val, 6),
+                "Significant (p<0.05)": "Yes" if p_val < 0.05 else "No",
+            })
+
+        if not sig_rows:
+            return None
+        df_sig = pd.DataFrame(sig_rows)
+        sig_csv = os.path.join(output_dir, "statistical_significance.csv")
+        df_sig.to_csv(sig_csv, index=False)
+        print(f"[*] Saved paired Wilcoxon statistical significance report to: {sig_csv}")
+        return df_sig
+    except Exception as exc:
+        print(f"[Warning] Statistical significance test skipped: {exc}")
+        return None
 
 
 def _generate_hero_comparison(

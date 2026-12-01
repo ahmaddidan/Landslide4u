@@ -647,6 +647,11 @@ with tab_bench:
     else:
         st.info("No `outputs/benchmark_summary.csv` found yet. Run `notebooks/Train_Colab.ipynb` or `src/run_experiments.py` to populate benchmark results.")
 
+    sig_csv = "outputs/statistical_significance.csv"
+    if os.path.exists(sig_csv):
+        st.markdown("#### Paired Wilcoxon Signed-Rank Statistical Significance")
+        st.dataframe(pd.read_csv(sig_csv), use_container_width=True, hide_index=True)
+
     cmp_png = "outputs/benchmark_comparison.png"
     if os.path.exists(cmp_png):
         st.image(cmp_png, caption="Multi-Model Benchmark Comparison", use_container_width=True)

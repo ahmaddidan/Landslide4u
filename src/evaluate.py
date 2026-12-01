@@ -9,6 +9,7 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import json
+import time
 import h5py
 import argparse
 import numpy as np
@@ -49,6 +50,97 @@ def collect_split_predictions(
             all_targets.append(masks.numpy())
 
     return all_probs, all_targets
+
+
+def benchmark_model_efficiency(
+    model: torch.nn.Module,
+    in_channels: int,
+    device: torch.device,
+    checkpoint_path: Optional[str] = None,
+    warmup: int = 5,
+    runs: int = 20,
+) -> Dict[str, Any]:
+    """
+    Measures parameter count, checkpoint disk footprint, and mean single-patch
+    (1xCx128x128) forward latency in milliseconds for accuracy-vs-compute analysis.
+    """
+    model.eval()
+    n_params = int(sum(p.numel() for p in model.parameters() if p.requires_grad))
+    size_mb = (
+        round(os.path.getsize(checkpoint_path) / (1024 ** 2), 2)
+        if checkpoint_path and os.path.exists(checkpoint_path)
+        else None
+    )
+    x = torch.randn(1, in_channels, 128, 128, device=device)
+    use_amp = (device.type == "cuda")
+
+    with torch.no_grad():
+        for _ in range(warmup):
+            if use_amp:
+                with torch.amp.autocast(device_type="cuda", dtype=torch.float16):
+                    _ = model(x)
+            else:
+                _ = model(x)
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        t0 = time.perf_counter()
+        for _ in range(runs):
+            if use_amp:
+                with torch.amp.autocast(device_type="cuda", dtype=torch.float16):
+                    _ = model(x)
+            else:
+                _ = model(x)
+        if device.type == "cuda":
+            torch.cuda.synchronize()
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0 / max(1, runs)
+
+    return {
+        "trainable_params": n_params,
+        "params_millions": round(n_params / 1e6, 2),
+        "checkpoint_size_mb": size_mb,
+        "latency_ms_per_patch": round(elapsed_ms, 2),
+        "device": str(device),
+    }
+
+
+def export_per_patch_metrics(
+    all_probs: List[np.ndarray],
+    all_targets: List[np.ndarray],
+    dataset: LandslideDataset,
+    threshold: float,
+    output_csv_path: str,
+) -> str:
+    """
+    Computes and saves per-patch segmentation metrics (F1, IoU, Precision, Recall, Area Ha)
+    for every patch in `dataset` so downstream paired statistical tests (Wilcoxon) and
+    error-distribution histograms can be computed directly.
+    """
+    probs_flat = np.concatenate(all_probs, axis=0)   # (N, 1, H, W)
+    targs_flat = np.concatenate(all_targets, axis=0) # (N, 1, H, W)
+    rows = []
+    n_total = min(len(dataset.samples), probs_flat.shape[0])
+    for idx in range(n_total):
+        sid = dataset.samples[idx]["id"]
+        pred_mask = (probs_flat[idx, 0] >= threshold).astype(np.float32)
+        gt_mask = (targs_flat[idx, 0] > 0.5).astype(np.float32)
+        pm = calculate_patch_metrics(pred_mask, gt_mask)
+        rows.append({
+            "sample_id": sid,
+            "gt_pixels": int(gt_mask.sum()),
+            "pred_pixels": int(pred_mask.sum()),
+            "tp": pm["tp"],
+            "fp": pm["fp"],
+            "fn": pm["fn"],
+            "f1": round(pm["f1"], 6),
+            "iou": round(pm["iou"], 6),
+            "precision": round(pm["precision"], 6),
+            "recall": round(pm["recall"], 6),
+            "gt_area_ha": round(pm["gt_area_ha"], 4),
+            "pred_area_ha": round(pm["pred_area_ha"], 4),
+        })
+    os.makedirs(os.path.dirname(os.path.abspath(output_csv_path)), exist_ok=True)
+    pd.DataFrame(rows).to_csv(output_csv_path, index=False)
+    return output_csv_path
 
 
 def compute_metrics_from_arrays(
@@ -318,7 +410,25 @@ def evaluate_checkpoint(
     else:
         print("[Info] TestData has no ground-truth masks; skipping quantitative TestData scoring.")
 
-    # 4. Generate Best-Case vs Failure-Case Spatial Error Maps & Multi-Band Diagnostics
+    # 4. Export per-patch metrics CSV (for Wilcoxon significance test) & model efficiency profile
+    per_patch_csv = os.path.join(analysis_dir, "per_patch_metrics.csv")
+    if len(test_ds) > 0 and test_ds.has_masks:
+        export_per_patch_metrics(test_probs_tta, test_targs, test_ds, optimal_threshold, per_patch_csv)
+    else:
+        export_per_patch_metrics(val_probs_tta, val_targs, valid_ds, optimal_threshold, per_patch_csv)
+
+    efficiency = benchmark_model_efficiency(
+        model=model,
+        in_channels=int(meta["in_channels"]),
+        device=device,
+        checkpoint_path=checkpoint_path,
+    )
+    print(
+        f"[*] Efficiency Profile: {efficiency['params_millions']:.2f}M params | "
+        f"{efficiency['latency_ms_per_patch']:.2f} ms/patch ({efficiency['device']})"
+    )
+
+    # 5. Generate Best-Case vs Failure-Case Spatial Error Maps & Multi-Band Diagnostics
     saved_figs = []
     if export_plots:
         target_ds = test_ds if (len(test_ds) > 0 and test_ds.has_masks) else valid_ds
@@ -342,6 +452,8 @@ def evaluate_checkpoint(
         "in_channels": meta["in_channels"],
         "tta_mode": tta_mode,
         "optimal_threshold": optimal_threshold,
+        "model_efficiency": efficiency,
+        "per_patch_metrics_csv": per_patch_csv,
         "valid_no_tta": val_metrics_no_tta,
         "valid_tta_05": val_metrics_tta_05,
         "valid_tta_tuned": val_metrics_tuned,

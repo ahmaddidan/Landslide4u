@@ -37,7 +37,9 @@ from src.dataset import (
 from src.losses import BCEDiceLoss, FocalDiceLoss
 from src.metrics import compute_landslide_area, calculate_patch_metrics, find_optimal_threshold
 from src.inference import predict_with_tta, remove_small_components
-from src.train import build_scheduler
+from src.train import build_scheduler, _atomic_torch_save
+from src.evaluate import benchmark_model_efficiency
+from src.run_experiments import _compute_statistical_significance
 from src.analysis import (
     plot_spatial_error_panel,
     plot_multiband_diagnostics,
@@ -240,6 +242,26 @@ def test_6_spatial_error_maps_hero_and_area():
         for p in (p1, p2, p3, p4):
             assert os.path.exists(p) and os.path.getsize(p) > 5000, f"Figure missing or tiny: {p}"
         print("  [PASS] Spatial Error Map, Multi-Band Diagnostics, Threshold Curve, & 4-Model Hero PNG rendered")
+
+        # Verify atomic checkpoint save, efficiency profiler, and Wilcoxon statistical significance
+        chk_p = os.path.join(tmpdir, "atomic_test.pt")
+        _atomic_torch_save({"ok": True, "epoch": 1}, chk_p)
+        assert os.path.exists(chk_p) and not os.path.exists(chk_p + ".tmp")
+        eff = benchmark_model_efficiency(get_model("unet", in_channels=14), 14, torch.device("cpu"), chk_p, warmup=1, runs=2)
+        assert eff["params_millions"] > 7.0 and eff["latency_ms_per_patch"] > 0.0
+
+        import pandas as pd
+        c1 = os.path.join(tmpdir, "m1.csv")
+        c2 = os.path.join(tmpdir, "m2.csv")
+        pd.DataFrame({"sample_id": list(range(10)), "gt_pixels": [500] * 10, "f1": [0.80 + 0.01 * i for i in range(10)]}).to_csv(c1, index=False)
+        pd.DataFrame({"sample_id": list(range(10)), "gt_pixels": [500] * 10, "f1": [0.65 + 0.01 * i for i in range(10)]}).to_csv(c2, index=False)
+        df_mock = pd.DataFrame([
+            {"experiment": "model_a", "f1": 0.85, "per_patch_csv": c1},
+            {"experiment": "model_b", "f1": 0.70, "per_patch_csv": c2},
+        ])
+        df_sig = _compute_statistical_significance(df_mock, output_dir=tmpdir)
+        assert df_sig is not None and len(df_sig) == 1 and df_sig["Significant (p<0.05)"].iloc[0] == "Yes"
+        print(f"  [PASS] Atomic save, Efficiency profiler ({eff['params_millions']}M, {eff['latency_ms_per_patch']}ms), & Wilcoxon test (p={df_sig['Wilcoxon p-value'].iloc[0]})")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 
