@@ -17,6 +17,7 @@ import sys
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
 
 import gc
+import io
 import glob
 import json
 import h5py
@@ -44,6 +45,8 @@ from src.analysis import (
     get_false_color_composite,
     build_rgb_overlay,
     build_spatial_error_map,
+    plot_confusion_matrix,
+    plot_spatial_error_panel,
 )
 
 st.set_page_config(
@@ -225,6 +228,8 @@ st.markdown(
             display: flex;
             justify-content: space-between;
             align-items: baseline;
+            flex-wrap: wrap;
+            gap: 4px 10px;
             margin-bottom: 12px;
         }
         .ls-card-title {
@@ -237,7 +242,7 @@ st.markdown(
         }
         .ls-card-meta {
             font-family: var(--ls-font-mono);
-            font-size: 11.5px;
+            font-size: 11px;
             color: var(--ls-ink-muted);
         }
 
@@ -252,7 +257,7 @@ st.markdown(
         }
         .ls-metric-label {
             font-family: var(--ls-font-mono);
-            font-size: 11px;
+            font-size: 10.5px;
             text-transform: uppercase;
             letter-spacing: 0.05em;
             color: var(--ls-ink-muted);
@@ -260,10 +265,10 @@ st.markdown(
         }
         .ls-metric-big {
             font-family: var(--ls-font-num);
-            font-size: 34px;
+            font-size: clamp(22px, 2.1vw, 30px);
             font-weight: 700;
             letter-spacing: -0.03em;
-            line-height: 1.05;
+            line-height: 1.08;
             color: var(--ls-ink);
             font-variant-numeric: tabular-nums;
         }
@@ -272,7 +277,7 @@ st.markdown(
         }
         .ls-metric-sub {
             font-family: var(--ls-font-mono);
-            font-size: 11.5px;
+            font-size: 11px;
             color: var(--ls-ink-soft);
             margin-top: 4px;
             font-variant-numeric: tabular-nums;
@@ -281,14 +286,16 @@ st.markdown(
         .ls-stat-list {
             display: flex;
             flex-direction: column;
-            gap: 10px;
-            font-size: 13px;
+            gap: 8px;
+            font-size: 12.5px;
         }
         .ls-stat-item {
             display: flex;
             justify-content: space-between;
             align-items: baseline;
-            padding: 8px 10px;
+            flex-wrap: wrap;
+            gap: 4px 12px;
+            padding: 8px 11px;
             background-color: var(--ls-surface-tint);
             border: 1px solid var(--ls-border);
             border-radius: 10px;
@@ -302,6 +309,8 @@ st.markdown(
             font-weight: 600;
             color: var(--ls-ink);
             font-variant-numeric: tabular-nums;
+            text-align: right;
+            margin-left: auto;
         }
 
         /* Legend Key Strip */
@@ -401,62 +410,127 @@ MODEL_DISPLAY_MAP = {
     "TorchGeo Transfer Learning (SSL4EO-S12 ResNet50-UNet)": "torchgeo_ssl4eo_unet",
 }
 
-# Verified TestData (800 patches, Seed 42, TTA d4_4x) benchmark records from Google Colab T4 runs
+# Verified TestData (800 patches, Seed 42, TTA d4_4x) benchmark records from Google Colab T4 runs (all 8 experiments)
 VERIFIED_BENCHMARK_RECORDS = [
     {
         "Experiment": "e3_smp_segformer_mitb2",
         "Model": "SMP SegFormer MiT-B2",
         "Band Mode": "all14 (14ch)",
         "Params (M)": 24.76,
-        "Latency (ms)": 32.19,
+        "Latency (ms)": 36.23,
         "Test F1": 0.6865,
         "Test IoU": 0.5227,
         "Precision": 0.6536,
         "Recall": 0.7229,
+        "TN": 12764848,
+        "FP": 94821,
+        "FN": 68585,
+        "TP": 178946,
+    },
+    {
+        "Experiment": "e6_smp_segformer_mitb2_spectral17",
+        "Model": "SMP SegFormer MiT-B2 + Spectral17",
+        "Band Mode": "spectral17 (17ch)",
+        "Params (M)": 24.77,
+        "Latency (ms)": 31.15,
+        "Test F1": 0.6657,
+        "Test IoU": 0.4989,
+        "Precision": 0.6572,
+        "Recall": 0.6744,
+        "TN": 12772592,
+        "FP": 87077,
+        "FN": 80607,
+        "TP": 166924,
     },
     {
         "Experiment": "e5_resunet_spectral17",
         "Model": "ResU-Net + Spectral Indices",
         "Band Mode": "spectral17 (17ch)",
         "Params (M)": 8.12,
-        "Latency (ms)": 5.52,
+        "Latency (ms)": 6.11,
         "Test F1": 0.6559,
         "Test IoU": 0.4880,
         "Precision": 0.6859,
         "Recall": 0.6285,
+        "TN": 12788416,
+        "FP": 71253,
+        "FN": 91964,
+        "TP": 155567,
     },
     {
         "Experiment": "e2_resunet",
         "Model": "ResU-Net (Scratch)",
         "Band Mode": "all14 (14ch)",
         "Params (M)": 8.12,
-        "Latency (ms)": 6.19,
+        "Latency (ms)": 7.45,
         "Test F1": 0.6538,
         "Test IoU": 0.4857,
         "Precision": 0.6002,
         "Recall": 0.7179,
+        "TN": 12741325,
+        "FP": 118344,
+        "FN": 69836,
+        "TP": 177695,
+    },
+    {
+        "Experiment": "a2_resunet_bce",
+        "Model": "ResU-Net (Ablation: BCE-only)",
+        "Band Mode": "all14 (14ch)",
+        "Params (M)": 8.12,
+        "Latency (ms)": 6.11,
+        "Test F1": 0.6463,
+        "Test IoU": 0.4774,
+        "Precision": 0.6452,
+        "Recall": 0.6474,
+        "TN": 12771575,
+        "FP": 88094,
+        "FN": 87283,
+        "TP": 160248,
     },
     {
         "Experiment": "e4_torchgeo_ssl4eo_unet",
         "Model": "TorchGeo SSL4EO-S12 ResNet50-UNet",
         "Band Mode": "all14 (14ch)",
         "Params (M)": 32.57,
-        "Latency (ms)": 15.52,
+        "Latency (ms)": 11.72,
         "Test F1": 0.6322,
         "Test IoU": 0.4622,
         "Precision": 0.6369,
         "Recall": 0.6276,
+        "TN": 12771104,
+        "FP": 88565,
+        "FN": 92174,
+        "TP": 155357,
+    },
+    {
+        "Experiment": "a1_resunet_12ch",
+        "Model": "ResU-Net (Ablation: No DEM/Slope)",
+        "Band Mode": "optical12 (12ch)",
+        "Params (M)": 8.12,
+        "Latency (ms)": 6.01,
+        "Test F1": 0.6180,
+        "Test IoU": 0.4472,
+        "Precision": 0.6320,
+        "Recall": 0.6047,
+        "TN": 12772485,
+        "FP": 87184,
+        "FN": 97860,
+        "TP": 149671,
     },
     {
         "Experiment": "e1_unet",
         "Model": "U-Net (Baseline Scratch)",
         "Band Mode": "all14 (14ch)",
         "Params (M)": 7.77,
-        "Latency (ms)": 4.03,
+        "Latency (ms)": 4.49,
         "Test F1": 0.6170,
         "Test IoU": 0.4461,
         "Precision": 0.6253,
         "Recall": 0.6089,
+        "TN": 12769351,
+        "FP": 90318,
+        "FN": 96805,
+        "TP": 150726,
     },
 ]
 
@@ -506,10 +580,14 @@ def has_local_dataset() -> bool:
     return False
 
 
+DEFAULT_HF_MODEL_REPO = "ahmaddidan/landslide4u-models"
+
+
+@st.cache_resource(show_spinner="Syncing trained checkpoints from Hugging Face Hub...")
 def sync_hf_hub_checkpoints():
     """
-    Optional: Set `HF_MODEL_REPO=username/repo` in Streamlit Cloud Secrets/Env
-    to auto-download `.pt` checkpoints from Hugging Face Hub into `weights/`.
+    Auto-downloads public trained `.pt` checkpoints into `weights/` once per session.
+    Reads `HF_MODEL_REPO` from Streamlit Secrets/Env, falling back to `DEFAULT_HF_MODEL_REPO`.
     """
     repo_id = ""
     try:
@@ -517,7 +595,7 @@ def sync_hf_hub_checkpoints():
     except Exception:
         repo_id = ""
     if not repo_id:
-        repo_id = os.environ.get("HF_MODEL_REPO", "").strip()
+        repo_id = os.environ.get("HF_MODEL_REPO", "").strip() or DEFAULT_HF_MODEL_REPO
     if not repo_id:
         return
 
@@ -606,6 +684,48 @@ def read_h5_image_and_mask(img_source, mask_source=None):
         gt_mask = (np.nan_to_num(inline_mask, nan=0.0) > 0.5).astype(np.float32)
 
     return np.nan_to_num(raw_img, nan=0.0, posinf=0.0, neginf=0.0), gt_mask
+
+
+def build_plain_interpretation(area_info: dict, pm: dict = None) -> tuple:
+    """Returns a concise (extent_label, plain_summary) pair for easy human interpretation."""
+    ha = area_info["area_hectares"]
+    if ha < 0.05:
+        extent = "No Landslide Detected (<0.05 Ha)"
+    elif ha < 1.0:
+        extent = f"Small Localized Scar ({ha:.2f} Ha)"
+    elif ha < 5.0:
+        extent = f"Moderate Landslide ({ha:.2f} Ha)"
+    else:
+        extent = f"Large Landslide Event ({ha:.2f} Ha)"
+
+    if pm is None:
+        return extent, (
+            f"Estimated affected footprint is {ha:.2f} Ha ({area_info['landslide_pixels']:,} pixels at 10m resolution). "
+            "Upload a ground truth mask to evaluate accuracy and error breakdown."
+        )
+
+    tp, fp, fn = pm["tp"], pm["fp"], pm["fn"]
+    if pm["f1"] >= 0.75:
+        quality = "Strong spatial agreement with ground truth."
+    elif pm["f1"] >= 0.50:
+        quality = "Moderate overlap with ground truth boundaries."
+    else:
+        quality = "Low overlap on this patch."
+
+    if fp > max(10, int(fn * 1.5)):
+        behavior = (
+            f"Model over-predicts surrounding terrain ({fp:,} FP vs {fn:,} FN). "
+            "Raising Confidence Threshold or Noise Filter may tighten boundaries."
+        )
+    elif fn > max(10, int(fp * 1.5)):
+        behavior = (
+            f"Model misses part of the landslide scar ({fn:,} FN vs {fp:,} FP). "
+            "Lowering Confidence Threshold can recover missed pixels."
+        )
+    else:
+        behavior = f"False alarms ({fp:,} FP) and missed pixels ({fn:,} FN) are balanced."
+
+    return extent, f"{quality} {behavior}"
 
 
 def render_image_figure(
@@ -843,7 +963,7 @@ with tab_infer:
         with stage_col:
             with st.container(border=True):
                 view_options = (
-                    ["4-Panel Overview", "Spatial Error Map", "Prediction Overlay", "Probability Heatmap"]
+                    ["4-Panel Overview", "Spatial Error Map", "Confusion Matrix", "Prediction Overlay", "Probability Heatmap"]
                     if gt_mask is not None
                     else ["2-Panel Overview", "Prediction Overlay", "Probability Heatmap"]
                 )
@@ -895,6 +1015,19 @@ with tab_infer:
                 elif active_view == "Spatial Error Map" and gt_mask is not None:
                     err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
                     render_image_figure(err_map, "Spatial Error Map (TP / FP / FN)", figsize=(6.2, 6.2))
+                elif active_view == "Confusion Matrix" and gt_mask is not None:
+                    pm_cm = calculate_patch_metrics(pred_mask, gt_mask)
+                    fig_cm = plot_confusion_matrix(
+                        tn=pm_cm["tn"],
+                        fp=pm_cm["fp"],
+                        fn=pm_cm["fn"],
+                        tp=pm_cm["tp"],
+                        title=f"Patch Pixel-Level Confusion Matrix ({sample_name})",
+                        subtitle=f"Model: {model_meta['model_name']} | Th={threshold:.2f} | F1={pm_cm['f1']:.4f}",
+                        figsize=(6.0, 5.0),
+                    )
+                    st.pyplot(fig_cm, use_container_width=True)
+                    plt.close(fig_cm)
                 elif active_view == "Prediction Overlay":
                     render_image_figure(
                         build_rgb_overlay(rgb_vis, pred_mask),
@@ -928,6 +1061,7 @@ with tab_infer:
         with rail_col:
             if gt_mask is not None:
                 pm = calculate_patch_metrics(pred_mask, gt_mask)
+                extent_label, plain_text = build_plain_interpretation(area_info, pm)
                 area_delta = area_info["area_hectares"] - pm["gt_area_ha"]
                 delta_sign = "+" if area_delta >= 0 else ""
                 st.markdown(
@@ -950,18 +1084,27 @@ with tab_infer:
                             </div>
                         </div>
                         <div class="ls-stat-list">
-                            <div class="ls-stat-item"><span class="k">Precision</span><span class="v">{pm['precision']:.4f}</span></div>
-                            <div class="ls-stat-item"><span class="k">Recall</span><span class="v">{pm['recall']:.4f}</span></div>
+                            <div class="ls-stat-item"><span class="k">Macro F1 (2-Class)</span><span class="v">{pm['macro_f1']:.4f}</span></div>
+                            <div class="ls-stat-item"><span class="k">Pixel Accuracy</span><span class="v">{pm['accuracy']*100:.2f}%</span></div>
+                            <div class="ls-stat-item"><span class="k">Precision / Recall</span><span class="v">{pm['precision']:.4f} / {pm['recall']:.4f}</span></div>
                             <div class="ls-stat-item"><span class="k">Confusion (TP / FP / FN)</span><span class="v">{pm['tp']:,} / {pm['fp']:,} / {pm['fn']:,}</span></div>
                             <div class="ls-stat-item"><span class="k">Predicted Area</span><span class="v">{area_info['area_hectares']:.2f} Ha ({area_info['area_m2']:,.0f} m²)</span></div>
                             <div class="ls-stat-item"><span class="k">Ground Truth Area</span><span class="v">{pm['gt_area_ha']:.2f} Ha ({pm['gt_pixel_pct']:.2f}%)</span></div>
                             <div class="ls-stat-item"><span class="k">Area Difference</span><span class="v">{delta_sign}{area_delta:.2f} Ha</span></div>
                         </div>
                     </div>
+                    <div class="ls-card">
+                        <div class="ls-card-head">
+                            <div class="ls-card-title">Interpretation</div>
+                            <div class="ls-card-meta">{extent_label}</div>
+                        </div>
+                        <p style="font-size:13px;color:#525252;margin:0;line-height:1.55;">{plain_text}</p>
+                    </div>
                     """,
                     unsafe_allow_html=True,
                 )
             else:
+                extent_label, plain_text = build_plain_interpretation(area_info, None)
                 st.markdown(
                     f"""
                     <div class="ls-card">
@@ -982,12 +1125,41 @@ with tab_infer:
                             </div>
                         </div>
                         <div class="ls-stat-list">
+                            <div class="ls-stat-item"><span class="k">Extent Class</span><span class="v">{extent_label}</span></div>
                             <div class="ls-stat-item"><span class="k">Ground Truth Mask</span><span class="v">Not provided</span></div>
                         </div>
+                    </div>
+                    <div class="ls-card">
+                        <div class="ls-card-head">
+                            <div class="ls-card-title">Interpretation</div>
+                            <div class="ls-card-meta">Inference Only</div>
+                        </div>
+                        <p style="font-size:13px;color:#525252;margin:0;line-height:1.55;">{plain_text}</p>
                     </div>
                     """,
                     unsafe_allow_html=True,
                 )
+
+            # One-click high-resolution 5-panel PNG report download
+            buf_png = io.BytesIO()
+            fig_exp = plot_spatial_error_panel(
+                raw_img_14ch=raw_img,
+                gt_mask=gt_mask,
+                prob_map=prob_map,
+                pred_mask=pred_mask,
+                title=f"{sample_name} | {model_meta['model_name']} ({model_meta['band_mode']}) | TTA={tta_mode} | Th={threshold:.2f}",
+                threshold=threshold,
+            )
+            fig_exp.savefig(buf_png, format="png", dpi=200, bbox_inches="tight")
+            plt.close(fig_exp)
+            safe_stem = sample_name.replace("/", "_").replace(":", "").replace(" ", "_").replace(".h5", "")
+            st.download_button(
+                label="Download 5-Panel Diagnostic PNG",
+                data=buf_png.getvalue(),
+                file_name=f"landslide4sense_{model_meta['model_name']}_{safe_stem}.png",
+                mime="image/png",
+                use_container_width=True,
+            )
 
             with st.container(border=True):
                 st.markdown("**Quick Reference: True Color RGB**")
@@ -1097,41 +1269,77 @@ with tab_bench:
         st.dataframe(pd.read_csv(summary_csv), use_container_width=True, hide_index=True)
     else:
         st.caption("Showing verified Google Colab T4 TestData results (Seed 42). Local outputs/benchmark_summary.csv overrides this table automatically when present.")
-        df_verified = pd.DataFrame(VERIFIED_BENCHMARK_RECORDS)
-        st.dataframe(df_verified, use_container_width=True, hide_index=True)
+        enriched_rows = []
+        for r in VERIFIED_BENCHMARK_RECORDS:
+            tn, fp, fn, tp = r["TN"], r["FP"], r["FN"], r["TP"]
+            f1_bg = (2.0 * tn) / (2.0 * tn + fp + fn)
+            macro_f1 = round(0.5 * (r["Test F1"] + f1_bg), 4)
+            pix_acc = round(((tp + tn) / (tp + tn + fp + fn)) * 100.0, 2)
+            row_copy = dict(r)
+            row_copy["Macro F1"] = macro_f1
+            row_copy["Pixel Acc (%)"] = pix_acc
+            enriched_rows.append(row_copy)
+        df_verified = pd.DataFrame(enriched_rows)
+        display_cols = [
+            "Experiment", "Model", "Band Mode", "Params (M)", "Latency (ms)",
+            "Test F1", "Macro F1", "Pixel Acc (%)", "Test IoU", "Precision", "Recall",
+        ]
+        st.dataframe(df_verified[display_cols], use_container_width=True, hide_index=True)
 
-        # Bar chart directly answering: Which architecture achieves the highest TestData F1 & IoU?
-        fig_b, ax_b = plt.subplots(figsize=(9.2, 3.8), facecolor="#FFFFFF")
-        ax_b.set_facecolor("#FFFFFF")
-        x = np.arange(len(df_verified))
-        w = 0.34
-        bars_f1 = ax_b.bar(x - w / 2, df_verified["Test F1"], w, label="Test F1-Score", color="#111111")
-        bars_iou = ax_b.bar(x + w / 2, df_verified["Test IoU"], w, label="Test IoU", color="#B84A27")
-        for bars in (bars_f1, bars_iou):
-            for b in bars:
-                h = b.get_height()
-                ax_b.annotate(
-                    f"{h:.4f}",
-                    xy=(b.get_x() + b.get_width() / 2, h),
-                    xytext=(0, 3),
-                    textcoords="offset points",
-                    ha="center",
-                    va="bottom",
-                    fontsize=8,
-                    color="#111111",
+        bc1, bc2 = st.columns([1.35, 1.0], gap="medium")
+        with bc1:
+            with st.container(border=True):
+                fig_b, ax_b = plt.subplots(figsize=(7.2, 4.4), facecolor="#FFFFFF")
+                ax_b.set_facecolor("#FFFFFF")
+                x = np.arange(len(df_verified))
+                w = 0.34
+                bars_f1 = ax_b.bar(x - w / 2, df_verified["Test F1"], w, label="Test F1-Score", color="#111111")
+                bars_iou = ax_b.bar(x + w / 2, df_verified["Test IoU"], w, label="Test IoU", color="#B84A27")
+                for bars in (bars_f1, bars_iou):
+                    for b in bars:
+                        h = b.get_height()
+                        ax_b.annotate(
+                            f"{h:.4f}",
+                            xy=(b.get_x() + b.get_width() / 2, h),
+                            xytext=(0, 3),
+                            textcoords="offset points",
+                            ha="center",
+                            va="bottom",
+                            fontsize=7.8,
+                            color="#111111",
+                        )
+                ax_b.set_xticks(x)
+                ax_b.set_xticklabels(df_verified["Experiment"], rotation=15, ha="right", fontsize=8.5)
+                ax_b.set_ylim(0.0, 0.82)
+                ax_b.set_ylabel("Score", fontsize=9.5, color="#525252")
+                ax_b.set_title("Which model generalizes best on 800 TestData patches?", fontsize=10, fontweight="bold", color="#111111")
+                ax_b.grid(axis="y", linestyle=":", alpha=0.5, color="#D2CCC0")
+                ax_b.spines["top"].set_visible(False)
+                ax_b.spines["right"].set_visible(False)
+                ax_b.legend(frameon=False, fontsize=8.8)
+                plt.tight_layout()
+                st.pyplot(fig_b, use_container_width=True)
+                plt.close(fig_b)
+
+        with bc2:
+            with st.container(border=True):
+                sel_cm_exp = st.selectbox(
+                    "Inspect 800-Patch TestData Confusion Matrix:",
+                    [r["Experiment"] for r in VERIFIED_BENCHMARK_RECORDS],
+                    index=0,
                 )
-        ax_b.set_xticks(x)
-        ax_b.set_xticklabels(df_verified["Experiment"], rotation=12, ha="right", fontsize=9)
-        ax_b.set_ylim(0.0, 0.82)
-        ax_b.set_ylabel("Score", fontsize=9.5, color="#525252")
-        ax_b.set_title("Which model generalizes best on 800 Landslide4Sense TestData patches?", fontsize=10.5, fontweight="bold", color="#111111")
-        ax_b.grid(axis="y", linestyle=":", alpha=0.5, color="#D2CCC0")
-        ax_b.spines["top"].set_visible(False)
-        ax_b.spines["right"].set_visible(False)
-        ax_b.legend(frameon=False, fontsize=9)
-        plt.tight_layout()
-        st.pyplot(fig_b, use_container_width=True)
-        plt.close(fig_b)
+                rec = next(r for r in VERIFIED_BENCHMARK_RECORDS if r["Experiment"] == sel_cm_exp)
+                fig_cm_test = plot_confusion_matrix(
+                    tn=rec["TN"],
+                    fp=rec["FP"],
+                    fn=rec["FN"],
+                    tp=rec["TP"],
+                    title=f"TestData Confusion Matrix ({rec['Model']})",
+                    subtitle=f"800 patches (13.1M px) | F1={rec['Test F1']:.4f} | IoU={rec['Test IoU']:.4f}",
+                    figsize=(5.2, 4.3),
+                )
+                st.pyplot(fig_cm_test, use_container_width=True)
+                plt.close(fig_cm_test)
 
     sig_csv = "outputs/statistical_significance.csv"
     if os.path.exists(sig_csv):

@@ -23,11 +23,17 @@ from typing import Dict, Any, Optional, List
 
 from src.dataset import LandslideDataset
 from src.inference import load_model_from_checkpoint, predict_with_tta, remove_small_components
-from src.metrics import GlobalMetricsAccumulator, calculate_patch_metrics, find_optimal_threshold
+from src.metrics import (
+    GlobalMetricsAccumulator,
+    calculate_patch_metrics,
+    compute_patch_level_detection_metrics,
+    find_optimal_threshold,
+)
 from src.analysis import (
     plot_spatial_error_panel,
     plot_multiband_diagnostics,
     plot_threshold_sensitivity,
+    plot_confusion_matrix,
 )
 
 
@@ -377,18 +383,24 @@ def evaluate_checkpoint(
         val_probs_tta, val_targs, threshold=optimal_threshold, min_component_pixels=4
     )
 
+    val_patch_det = compute_patch_level_detection_metrics(
+        val_probs_tta, val_targs, threshold=optimal_threshold, min_positive_pixels=4
+    )
+
     print("=" * 68)
     print(f"VALIDATION COMPARISON ({meta['model_name']} | {band_mode}):")
     print(f"  No-TTA (Th=0.50)       -> F1: {val_metrics_no_tta['f1']:.4f} | IoU: {val_metrics_no_tta['iou']:.4f} | P: {val_metrics_no_tta['precision']:.4f} | R: {val_metrics_no_tta['recall']:.4f}")
     print(f"  TTA={tta_mode:<5} (Th=0.50)   -> F1: {val_metrics_tta_05['f1']:.4f} | IoU: {val_metrics_tta_05['iou']:.4f} | P: {val_metrics_tta_05['precision']:.4f} | R: {val_metrics_tta_05['recall']:.4f}")
-    print(f"  TTA={tta_mode:<5} (Th={optimal_threshold:.2f}*)  -> F1: {val_metrics_tuned['f1']:.4f} | IoU: {val_metrics_tuned['iou']:.4f} | P: {val_metrics_tuned['precision']:.4f} | R: {val_metrics_tuned['recall']:.4f}")
-    print(f"  TTA+Morph(>=4px)       -> F1: {val_metrics_tta_morph4['f1']:.4f} | IoU: {val_metrics_tta_morph4['iou']:.4f} | P: {val_metrics_tta_morph4['precision']:.4f} | R: {val_metrics_tta_morph4['recall']:.4f}")
+    print(f"  TTA={tta_mode:<5} (Th={optimal_threshold:.2f}*)  -> F1: {val_metrics_tuned['f1']:.4f} | Macro F1: {val_metrics_tuned['macro_f1']:.4f} | Pixel Acc: {val_metrics_tuned['accuracy']*100:.2f}% | IoU: {val_metrics_tuned['iou']:.4f}")
+    print(f"  TTA+Morph(>=4px)       -> F1: {val_metrics_tta_morph4['f1']:.4f} | Macro F1: {val_metrics_tta_morph4['macro_f1']:.4f} | IoU: {val_metrics_tta_morph4['iou']:.4f}")
+    print(f"  Patch Detection ({len(valid_ds)}p) -> F1: {val_patch_det['f1']:.4f} | Acc: {val_patch_det['accuracy']*100:.2f}% (TP:{val_patch_det['tp']} FP:{val_patch_det['fp']} FN:{val_patch_det['fn']} TN:{val_patch_det['tn']})")
     print("=" * 68)
 
     # 3. Evaluate TestData using locked optimal threshold from ValidData
     test_metrics_no_tta = None
     test_metrics_tta = None
     test_metrics_tta_morph4 = None
+    test_patch_det = None
     if len(test_ds) > 0 and test_ds.has_masks:
         print(f"[*] Evaluating TestData ({len(test_ds)} patches) with locked threshold t*={optimal_threshold:.2f} ...")
         test_probs_no_tta, test_targs = collect_split_predictions(model, test_loader, device, tta_mode="none")
@@ -399,13 +411,17 @@ def evaluate_checkpoint(
         test_metrics_tta_morph4 = compute_metrics_from_arrays(
             test_probs_tta, test_targs, threshold=optimal_threshold, min_component_pixels=4
         )
+        test_patch_det = compute_patch_level_detection_metrics(
+            test_probs_tta, test_targs, threshold=optimal_threshold, min_positive_pixels=4
+        )
 
         print("=" * 68)
         print(f"TESTDATA RESULTS ({len(test_ds)} patches | locked t*={optimal_threshold:.2f}):")
         print(f"  No-TTA           -> F1: {test_metrics_no_tta['f1']:.4f} | IoU: {test_metrics_no_tta['iou']:.4f} | P: {test_metrics_no_tta['precision']:.4f} | R: {test_metrics_no_tta['recall']:.4f}")
-        print(f"  TTA={tta_mode:<5}       -> F1: {test_metrics_tta['f1']:.4f} | IoU: {test_metrics_tta['iou']:.4f} | P: {test_metrics_tta['precision']:.4f} | R: {test_metrics_tta['recall']:.4f}")
-        print(f"  TTA+Morph(>=4px) -> F1: {test_metrics_tta_morph4['f1']:.4f} | IoU: {test_metrics_tta_morph4['iou']:.4f} | P: {test_metrics_tta_morph4['precision']:.4f} | R: {test_metrics_tta_morph4['recall']:.4f}")
-        print(f"  Confusion (TTA)  -> TP: {test_metrics_tta['tp']:,} | FP: {test_metrics_tta['fp']:,} | FN: {test_metrics_tta['fn']:,} | TN: {test_metrics_tta['tn']:,}")
+        print(f"  TTA={tta_mode:<5}       -> F1: {test_metrics_tta['f1']:.4f} | Macro F1: {test_metrics_tta['macro_f1']:.4f} | Pixel Acc: {test_metrics_tta['accuracy']*100:.2f}% | IoU: {test_metrics_tta['iou']:.4f}")
+        print(f"  TTA+Morph(>=4px) -> F1: {test_metrics_tta_morph4['f1']:.4f} | Macro F1: {test_metrics_tta_morph4['macro_f1']:.4f} | IoU: {test_metrics_tta_morph4['iou']:.4f}")
+        print(f"  Confusion (Px)   -> TP: {test_metrics_tta['tp']:,} | FP: {test_metrics_tta['fp']:,} | FN: {test_metrics_tta['fn']:,} | TN: {test_metrics_tta['tn']:,}")
+        print(f"  Patch Det ({len(test_ds)}p) -> F1: {test_patch_det['f1']:.4f} | Macro F1: {test_patch_det['macro_f1']:.4f} | Acc: {test_patch_det['accuracy']*100:.2f}% (TP:{test_patch_det['tp']} FP:{test_patch_det['fp']} FN:{test_patch_det['fn']} TN:{test_patch_det['tn']})")
         print("=" * 68)
     else:
         print("[Info] TestData has no ground-truth masks; skipping quantitative TestData scoring.")
@@ -428,22 +444,55 @@ def evaluate_checkpoint(
         f"{efficiency['latency_ms_per_patch']:.2f} ms/patch ({efficiency['device']})"
     )
 
-    # 5. Generate Best-Case vs Failure-Case Spatial Error Maps & Multi-Band Diagnostics
+    # 5. Generate Confusion Matrix + Best-Case vs Failure-Case Spatial Error Maps & Multi-Band Diagnostics
     saved_figs = []
     if export_plots:
+        cm_metrics = test_metrics_tta if test_metrics_tta is not None else val_metrics_tuned
+        cm_split = "TestData" if test_metrics_tta is not None else "ValidData"
+        cm_path = os.path.join(analysis_dir, f"{cm_split}_confusion_matrix.png")
+        fig_cm = plot_confusion_matrix(
+            tn=cm_metrics["tn"],
+            fp=cm_metrics["fp"],
+            fn=cm_metrics["fn"],
+            tp=cm_metrics["tp"],
+            title=f"{cm_split} Pixel-Level Confusion Matrix ({meta['model_name']})",
+            subtitle=f"Band: {band_mode} | TTA: {tta_mode} | Macro F1={cm_metrics['macro_f1']:.4f} | Landslide F1={cm_metrics['f1']:.4f}",
+            save_path=cm_path,
+            unit="px",
+        )
+        plt.close(fig_cm)
+        saved_figs.append(cm_path)
+
+        patch_cm = test_patch_det if test_patch_det is not None else val_patch_det
+        patch_cm_path = os.path.join(analysis_dir, f"{cm_split}_patch_confusion_matrix.png")
+        fig_pcm = plot_confusion_matrix(
+            tn=patch_cm["tn"],
+            fp=patch_cm["fp"],
+            fn=patch_cm["fn"],
+            tp=patch_cm["tp"],
+            title=f"{cm_split} Patch-Level Detection Matrix ({meta['model_name']})",
+            subtitle=f"{patch_cm['n_patches']} patches | Patch F1={patch_cm['f1']:.4f} | Acc={patch_cm['accuracy']*100:.2f}%",
+            save_path=patch_cm_path,
+            unit="patches",
+        )
+        plt.close(fig_pcm)
+        saved_figs.append(patch_cm_path)
+
         target_ds = test_ds if (len(test_ds) > 0 and test_ds.has_masks) else valid_ds
         target_name = "TestData" if target_ds is test_ds else "ValidData"
-        saved_figs = export_visual_analysis(
-            model=model,
-            dataset=target_ds,
-            device=device,
-            output_dir=analysis_dir,
-            split_label=target_name,
-            threshold=optimal_threshold,
-            tta_mode=tta_mode,
-            max_samples=max_plot_samples,
+        saved_figs.extend(
+            export_visual_analysis(
+                model=model,
+                dataset=target_ds,
+                device=device,
+                output_dir=analysis_dir,
+                split_label=target_name,
+                threshold=optimal_threshold,
+                tta_mode=tta_mode,
+                max_samples=max_plot_samples,
+            )
         )
-        print(f"[*] Exported {len(saved_figs)} best/failure case & spectral diagnostic plots to {analysis_dir}")
+        print(f"[*] Exported {len(saved_figs)} confusion matrix, best/failure case & diagnostic plots to {analysis_dir}")
 
     report = {
         "checkpoint": checkpoint_path,
@@ -458,9 +507,11 @@ def evaluate_checkpoint(
         "valid_tta_05": val_metrics_tta_05,
         "valid_tta_tuned": val_metrics_tuned,
         "valid_tta_morph4": val_metrics_tta_morph4,
+        "valid_patch_detection": val_patch_det,
         "test_no_tta": test_metrics_no_tta,
         "test_tta_tuned": test_metrics_tta,
         "test_tta_morph4": test_metrics_tta_morph4,
+        "test_patch_detection": test_patch_det,
         "saved_figures": saved_figs,
     }
     report_path = os.path.join(analysis_dir, "evaluation_report.json")

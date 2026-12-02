@@ -79,6 +79,7 @@ def run_benchmark(
             eval_split = "TestData" if ev_report["test_tta_tuned"] is not None else "ValidData"
 
             eff = ev_report.get("model_efficiency", {})
+            pdet = ev_report.get("test_patch_detection") or ev_report.get("valid_patch_detection") or {}
             rows.append({
                 "experiment": exp_name,
                 "model": ev_report["model_name"],
@@ -89,6 +90,9 @@ def run_benchmark(
                 "tta_mode": tta_mode,
                 "optimal_threshold": ev_report["optimal_threshold"],
                 "f1": primary["f1"],
+                "macro_f1": primary.get("macro_f1"),
+                "pixel_acc": primary.get("accuracy"),
+                "patch_det_f1": pdet.get("f1"),
                 "iou": primary["iou"],
                 "precision": primary["precision"],
                 "recall": primary["recall"],
@@ -112,6 +116,9 @@ def run_benchmark(
         n = len(grp)
         ddof = 1 if n > 1 else 0
         f1_m, f1_s = grp["f1"].mean(), grp["f1"].std(ddof=ddof)
+        mf1_m = grp["macro_f1"].mean() if "macro_f1" in grp and grp["macro_f1"].notna().any() else None
+        acc_m = grp["pixel_acc"].mean() if "pixel_acc" in grp and grp["pixel_acc"].notna().any() else None
+        pdet_m = grp["patch_det_f1"].mean() if "patch_det_f1" in grp and grp["patch_det_f1"].notna().any() else None
         iou_m, iou_s = grp["iou"].mean(), grp["iou"].std(ddof=ddof)
         p_m, p_s = grp["precision"].mean(), grp["precision"].std(ddof=ddof)
         r_m, r_s = grp["recall"].mean(), grp["recall"].std(ddof=ddof)
@@ -125,6 +132,9 @@ def run_benchmark(
             "Split": grp["eval_split"].iloc[0],
             "Seeds": n,
             "F1-Score": f"{f1_m:.4f} +/- {f1_s:.4f}" if n > 1 else f"{f1_m:.4f}",
+            "Macro F1": f"{mf1_m:.4f}" if mf1_m is not None else None,
+            "Pixel Acc": f"{acc_m*100:.2f}%" if acc_m is not None else None,
+            "Patch Det F1": f"{pdet_m:.4f}" if pdet_m is not None else None,
             "IoU": f"{iou_m:.4f} +/- {iou_s:.4f}" if n > 1 else f"{iou_m:.4f}",
             "Precision": f"{p_m:.4f} +/- {p_s:.4f}" if n > 1 else f"{p_m:.4f}",
             "Recall": f"{r_m:.4f} +/- {r_s:.4f}" if n > 1 else f"{r_m:.4f}",

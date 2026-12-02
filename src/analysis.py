@@ -370,3 +370,90 @@ def plot_multi_model_comparison(
         os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
         fig.savefig(save_path, dpi=300, bbox_inches="tight")
     return fig
+
+
+def plot_confusion_matrix(
+    tn: int,
+    fp: int,
+    fn: int,
+    tp: int,
+    title: str = "Pixel-Level Confusion Matrix",
+    subtitle: Optional[str] = None,
+    save_path: Optional[str] = None,
+    figsize=(5.4, 4.6),
+    unit: str = "px",
+) -> plt.Figure:
+    """
+    Renders a publication-grade 2x2 Confusion Matrix using row-normalized percentages
+    for the heatmap color scale while displaying both percentage and exact counts (`px` or `patches`).
+    """
+    counts = np.array([[int(tn), int(fp)], [int(fn), int(tp)]], dtype=np.int64)
+    row_sums = counts.sum(axis=1, keepdims=True)
+    pcts = np.divide(
+        counts.astype(np.float64) * 100.0,
+        np.maximum(row_sums, 1),
+    )
+
+    cell_tags = [
+        ["TN (Non-Landslide)", "FP (False Alarm)"],
+        ["FN (Missed)", "TP (Detected)"],
+    ]
+
+    fig, ax = plt.subplots(figsize=figsize, facecolor="#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
+    im = ax.imshow(pcts, cmap="Blues", vmin=0.0, vmax=100.0, aspect="auto")
+
+    for r in range(2):
+        for c in range(2):
+            pct_val = pcts[r, c]
+            cnt_val = counts[r, c]
+            text_color = "#FFFFFF" if pct_val >= 52.0 else "#111111"
+            sub_color = "#E5E7EB" if pct_val >= 52.0 else "#525252"
+            ax.text(
+                c,
+                r - 0.10,
+                f"{pct_val:.2f}%",
+                ha="center",
+                va="center",
+                fontsize=14,
+                fontweight="bold",
+                color=text_color,
+            )
+            ax.text(
+                c,
+                r + 0.14,
+                f"{cnt_val:,} {unit}",
+                ha="center",
+                va="center",
+                fontsize=9.5,
+                color=sub_color,
+            )
+            ax.text(
+                c,
+                r + 0.32,
+                cell_tags[r][c],
+                ha="center",
+                va="center",
+                fontsize=8.2,
+                color=sub_color,
+            )
+
+    ax.set_xticks([0, 1])
+    ax.set_yticks([0, 1])
+    ax.set_xticklabels(["Non-Landslide (0)", "Landslide (1)"], fontsize=9.5, color="#111111")
+    ax.set_yticklabels(["Non-Landslide (0)", "Landslide (1)"], fontsize=9.5, color="#111111", rotation=90, va="center")
+    ax.set_xlabel("Predicted Label", fontsize=10, fontweight="bold", color="#111111", labelpad=8)
+    ax.set_ylabel("True Label", fontsize=10, fontweight="bold", color="#111111", labelpad=8)
+
+    full_title = f"{title}\n{subtitle}" if subtitle else title
+    ax.set_title(full_title, fontsize=10.5, fontweight="bold", color="#111111", pad=10)
+
+    cb = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    cb.set_label("Row-Normalized (%)", fontsize=8.5, color="#525252")
+    cb.ax.tick_params(labelsize=8, colors="#525252")
+
+    plt.tight_layout()
+    if save_path:
+        os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
+        fig.savefig(save_path, dpi=300, bbox_inches="tight")
+    return fig

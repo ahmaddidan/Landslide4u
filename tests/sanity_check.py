@@ -45,6 +45,7 @@ from src.analysis import (
     plot_multiband_diagnostics,
     plot_threshold_sensitivity,
     plot_multi_model_comparison,
+    plot_confusion_matrix,
 )
 
 
@@ -226,6 +227,7 @@ def test_6_spatial_error_maps_hero_and_area():
         p2 = os.path.join(tmpdir, "diag.png")
         p3 = os.path.join(tmpdir, "thr.png")
         p4 = os.path.join(tmpdir, "hero_4model.png")
+        p5 = os.path.join(tmpdir, "confusion_matrix.png")
         plt.close(plot_spatial_error_panel(raw, gt, prob, pred, save_path=p1))
         plt.close(plot_multiband_diagnostics(raw, gt, save_path=p2))
         _, _, sweep = find_optimal_threshold([prob], [gt])
@@ -238,10 +240,11 @@ def test_6_spatial_error_maps_hero_and_area():
             {"name": "TorchGeo SSL4EO-S12", "pred_mask": gt.copy(), "threshold": 0.55},
         ]
         plt.close(plot_multi_model_comparison(raw, gt, hero_preds, save_path=p4))
+        plt.close(plot_confusion_matrix(tn=12764848, fp=94821, fn=68585, tp=178946, save_path=p5))
 
-        for p in (p1, p2, p3, p4):
+        for p in (p1, p2, p3, p4, p5):
             assert os.path.exists(p) and os.path.getsize(p) > 5000, f"Figure missing or tiny: {p}"
-        print("  [PASS] Spatial Error Map, Multi-Band Diagnostics, Threshold Curve, & 4-Model Hero PNG rendered")
+        print("  [PASS] Spatial Error Map, Multi-Band Diagnostics, Threshold Curve, 4-Model Hero, & Confusion Matrix PNG rendered")
 
         # Verify atomic checkpoint save, efficiency profiler, and Wilcoxon statistical significance
         chk_p = os.path.join(tmpdir, "atomic_test.pt")
