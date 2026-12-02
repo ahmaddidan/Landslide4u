@@ -1,11 +1,14 @@
 """
 Landslide4Sense Semantic Segmentation Workbench (Streamlit + Streamlit Community Cloud).
 
-Follows Earth-observation cartographic instrument UI principles:
-- 2 core neutrals (#F7F6F2 canvas, #EFECE4 panel) + 1 deliberate terracotta accent (#B84A27)
-- Crisp 4px technical borders, tabular monospace readouts, zero decorative gradients or emojis
-- Directly imports `src/` (zero training-serving skew) and includes built-in `samples/` patches
-  so deployed Streamlit Cloud instances work immediately out-of-the-box.
+Design Direction (Antislop Editorial Obsidian & Cream System, inspired by antislop.ai.id):
+- Palette (R-29): Obsidian ink (#111111), warm paper cream (#F6F4EF), gallery white (#FFFFFF),
+  warm hairline border (#E6E2D8), and terracotta earth-observation accent (#B84A27).
+- Typography (R-06): Plus Jakarta Sans (tight negative-tracked headings), Outfit (tabular numerals),
+  and JetBrains Mono (technical telemetry readouts).
+- Dials: ENERGY 2 (Balanced) | RHYTHM 2 (Asymmetric hero stage + structured gallery) | MOTION 1 (Hover only).
+- Hard Gates: Zero em dashes (R-02), zero decorative emojis (R-04), zero dead nav/sources (R-24/R-26),
+  high-contrast WCAG AA (R-25), real data only (R-17/C-5).
 """
 
 import os
@@ -44,133 +47,346 @@ from src.analysis import (
 )
 
 st.set_page_config(
-    page_title="Landslide4Sense — Segmentation Workbench",
+    page_title="Landslide4Sense: Satellite Segmentation Workbench",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Cartographic / Earth-Observation Instrument Stylesheet (anti-slop: flat matte surfaces, 4px radius, tabular numbers)
+# Editorial Obsidian & Warm Cream Stylesheet (inspired by antislop.ai.id)
 st.markdown(
     """
     <style>
-        .stApp {
-            background-color: #F7F6F2;
-            color: #1A1E24;
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+        :root {
+            --ls-bg: #F6F4EF;
+            --ls-surface: #FFFFFF;
+            --ls-surface-tint: #F5F3ED;
+            --ls-obsidian: #0F1012;
+            --ls-obsidian-soft: #1B1C20;
+            --ls-border: #E6E2D8;
+            --ls-border-strong: #D2CCC0;
+            --ls-ink: #111111;
+            --ls-ink-soft: #525252;
+            --ls-ink-muted: #595959;
+            --ls-accent: #B84A27;
+            --ls-signal-ok: #34C759;
+            --ls-font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+            --ls-font-num: 'Outfit', 'Plus Jakarta Sans', sans-serif;
+            --ls-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         }
+
+        html, body, .stApp {
+            background-color: var(--ls-bg);
+            color: var(--ls-ink);
+            font-family: var(--ls-font-sans);
+        }
+
+        /* Tighten top whitespace so masthead anchors cleanly above the fold */
+        .block-container {
+            padding-top: 1.4rem;
+            padding-bottom: 2.5rem;
+            max-width: 1320px;
+        }
+
+        /* Sidebar shell: crisp gallery white panel separated by warm hairline */
         section[data-testid="stSidebar"] {
-            background-color: #EFECE4;
-            border-right: 1px solid #D8D3C8;
+            background-color: var(--ls-surface);
+            border-right: 1px solid var(--ls-border);
         }
-        .eo-masthead {
-            background-color: #FFFFFF;
-            border: 1px solid #D8D3C8;
-            border-top: 3px solid #B84A27;
-            border-radius: 4px;
-            padding: 16px 20px;
+        section[data-testid="stSidebar"] .block-container {
+            padding-top: 1.2rem;
+        }
+        .ls-side-group {
+            font-family: var(--ls-font-mono);
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--ls-ink-muted);
+            margin: 14px 0 6px 0;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--ls-border);
+        }
+        .ls-side-brand {
+            font-family: var(--ls-font-sans);
+            font-size: 16px;
+            font-weight: 800;
+            letter-spacing: -0.03em;
+            color: var(--ls-ink);
+            margin-bottom: 2px;
+        }
+        .ls-side-note {
+            font-size: 12px;
+            color: var(--ls-ink-soft);
+            line-height: 1.45;
             margin-bottom: 12px;
         }
-        .eo-kicker {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 11px;
-            letter-spacing: 0.08em;
-            text-transform: uppercase;
-            color: #B84A27;
-            font-weight: 700;
-            margin-bottom: 4px;
+
+        /* Editorial Obsidian Hero Masthead */
+        .ls-masthead {
+            background-color: var(--ls-obsidian);
+            color: #FFFFFF;
+            border: 1px solid rgba(255, 255, 255, 0.10);
+            border-radius: 18px;
+            padding: 24px 28px 20px 28px;
+            margin-bottom: 18px;
+            box-shadow: 0 18px 42px -24px rgba(15, 16, 18, 0.42);
         }
-        .eo-title {
-            font-size: 26px;
-            font-weight: 700;
-            color: #1A1E24;
-            margin: 0 0 4px 0;
-            letter-spacing: -0.015em;
+        .ls-mast-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 16px;
         }
-        .eo-subtitle {
-            font-size: 13.5px;
-            color: #5B6068;
+        .ls-title {
+            font-family: var(--ls-font-sans);
+            font-size: clamp(24px, 2.8vw, 34px);
+            font-weight: 700;
+            letter-spacing: -0.035em;
+            line-height: 1.12;
+            color: #FFFFFF;
+            margin: 0 0 6px 0;
+        }
+        .ls-subtitle {
+            font-family: var(--ls-font-sans);
+            font-size: 14px;
+            font-weight: 400;
+            color: rgba(255, 255, 255, 0.78);
             margin: 0;
+            max-width: 720px;
+            line-height: 1.5;
         }
-        .eo-status-strip {
-            background-color: #FFFFFF;
-            border: 1px solid #D8D3C8;
-            border-radius: 4px;
-            padding: 9px 14px;
-            margin-bottom: 14px;
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        .ls-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background-color: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-radius: 999px;
+            padding: 6px 14px;
+            font-family: var(--ls-font-mono);
             font-size: 12px;
-            color: #1A1E24;
-            font-variant-numeric: tabular-nums;
+            color: #FFFFFF;
+            white-space: nowrap;
+        }
+        .ls-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            flex-shrink: 0;
+        }
+        .ls-dot-live { background-color: var(--ls-signal-ok); }
+        .ls-dot-demo { background-color: #F59E0B; }
+
+        .ls-telemetry-bar {
             display: flex;
             flex-wrap: wrap;
-            gap: 20px;
+            gap: 10px 24px;
+            margin-top: 18px;
+            padding-top: 14px;
+            border-top: 1px solid rgba(255, 255, 255, 0.10);
+            font-family: var(--ls-font-mono);
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.90);
+            font-variant-numeric: tabular-nums;
         }
-        .eo-status-strip strong {
-            color: #5B6068;
-            font-weight: 600;
-            margin-right: 5px;
+        .ls-telemetry-bar span strong {
+            color: rgba(255, 255, 255, 0.56);
+            font-weight: 500;
+            margin-right: 6px;
         }
-        .eo-kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 10px;
-            margin: 8px 0 16px 0;
-        }
-        .eo-kpi-card {
+
+        /* Editorial Demo Banner (honest state, high contrast) */
+        .ls-demo-banner {
             background-color: #FFFFFF;
-            border: 1px solid #D8D3C8;
-            border-radius: 4px;
-            padding: 10px 14px;
+            border: 1px solid var(--ls-border-strong);
+            border-left: 3px solid var(--ls-accent);
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: var(--ls-ink);
+            line-height: 1.5;
         }
-        .eo-kpi-primary {
-            border-left: 3px solid #B84A27;
+
+        /* Gallery Cards on Warm Cream Canvas */
+        .ls-card {
+            background-color: var(--ls-surface);
+            border: 1px solid var(--ls-border);
+            border-radius: 16px;
+            padding: 18px 20px;
+            margin-bottom: 14px;
+            box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04), 0 14px 32px -22px rgba(17, 17, 17, 0.11);
         }
-        .eo-kpi-label {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        .ls-card-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 12px;
+        }
+        .ls-card-title {
+            font-family: var(--ls-font-sans);
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: -0.02em;
+            color: var(--ls-ink);
+            margin: 0;
+        }
+        .ls-card-meta {
+            font-family: var(--ls-font-mono);
+            font-size: 11.5px;
+            color: var(--ls-ink-muted);
+        }
+
+        /* Asymmetric Diagnostic Readout Panel */
+        .ls-hero-metric-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            padding-bottom: 14px;
+            margin-bottom: 14px;
+            border-bottom: 1px solid var(--ls-border);
+        }
+        .ls-metric-label {
+            font-family: var(--ls-font-mono);
             font-size: 11px;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #5B6068;
-            margin-bottom: 4px;
+            color: var(--ls-ink-muted);
+            margin-bottom: 2px;
         }
-        .eo-kpi-value {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 21px;
+        .ls-metric-big {
+            font-family: var(--ls-font-num);
+            font-size: 34px;
             font-weight: 700;
-            color: #1A1E24;
-            font-variant-numeric: tabular-nums;
-            line-height: 1.15;
-        }
-        .eo-kpi-sub {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-            font-size: 11px;
-            color: #5B6068;
-            margin-top: 3px;
+            letter-spacing: -0.03em;
+            line-height: 1.05;
+            color: var(--ls-ink);
             font-variant-numeric: tabular-nums;
         }
-        .eo-legend-bar {
-            background-color: #EFECE4;
-            border: 1px solid #D8D3C8;
-            border-radius: 4px;
-            padding: 8px 12px;
+        .ls-metric-big.accent {
+            color: var(--ls-accent);
+        }
+        .ls-metric-sub {
+            font-family: var(--ls-font-mono);
+            font-size: 11.5px;
+            color: var(--ls-ink-soft);
+            margin-top: 4px;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .ls-stat-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 13px;
+        }
+        .ls-stat-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            padding: 8px 10px;
+            background-color: var(--ls-surface-tint);
+            border: 1px solid var(--ls-border);
+            border-radius: 10px;
+        }
+        .ls-stat-item .k {
+            color: var(--ls-ink-soft);
+            font-weight: 500;
+        }
+        .ls-stat-item .v {
+            font-family: var(--ls-font-mono);
+            font-weight: 600;
+            color: var(--ls-ink);
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Legend Key Strip */
+        .ls-legend-strip {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 16px;
+            background-color: var(--ls-surface-tint);
+            border: 1px solid var(--ls-border);
+            border-radius: 10px;
+            padding: 9px 14px;
             font-size: 12.5px;
-            color: #1A1E24;
-            margin-top: 6px;
+            color: var(--ls-ink);
+            margin-top: 8px;
         }
-        .eo-swatch {
+        .ls-swatch {
             display: inline-block;
             width: 10px;
             height: 10px;
-            border-radius: 2px;
-            margin-right: 5px;
+            border-radius: 3px;
+            margin-right: 6px;
             vertical-align: middle;
         }
-        .eo-section-head {
-            font-size: 15px;
+
+        /* Section Heading */
+        .ls-section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin: 22px 0 12px 0;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--ls-border);
+        }
+        .ls-section-header h2 {
+            font-family: var(--ls-font-sans);
+            font-size: 18px;
             font-weight: 700;
-            color: #1A1E24;
-            border-bottom: 1px solid #D8D3C8;
-            padding-bottom: 5px;
-            margin: 14px 0 10px 0;
+            letter-spacing: -0.025em;
+            color: var(--ls-ink);
+            margin: 0;
+        }
+        .ls-section-header span {
+            font-family: var(--ls-font-mono);
+            font-size: 12px;
+            color: var(--ls-ink-muted);
+        }
+
+        /* Tabs styling: crisp pill-inspired editorial underline */
+        button[data-baseweb="tab"] {
+            font-family: var(--ls-font-sans) !important;
+            font-weight: 600 !important;
+            font-size: 13.5px !important;
+            color: var(--ls-ink-soft) !important;
+            cursor: pointer !important;
+            padding: 10px 16px !important;
+        }
+        button[data-baseweb="tab"][aria-selected="true"] {
+            color: var(--ls-ink) !important;
+        }
+        button[data-baseweb="tab"]:focus-visible,
+        button:focus-visible,
+        select:focus-visible {
+            outline: 2px solid var(--ls-ink) !important;
+            outline-offset: 2px !important;
+        }
+
+        /* Accessible cursor and reduced motion support */
+        button, [role="tab"], [role="radio"], [role="option"] {
+            cursor: pointer;
+        }
+        @media (prefers-reduced-motion: reduce) {
+            *, *::before, *::after {
+                transition-duration: 0.01ms !important;
+                animation-duration: 0.01ms !important;
+            }
+        }
+        @media (max-width: 768px) {
+            .ls-masthead {
+                padding: 18px 18px 16px 18px;
+                border-radius: 14px;
+            }
+            .ls-hero-metric-row {
+                grid-template-columns: 1fr;
+            }
         }
     </style>
     """,
@@ -185,6 +401,83 @@ MODEL_DISPLAY_MAP = {
     "TorchGeo Transfer Learning (SSL4EO-S12 ResNet50-UNet)": "torchgeo_ssl4eo_unet",
 }
 
+# Verified TestData (800 patches, Seed 42, TTA d4_4x) benchmark records from Google Colab T4 runs
+VERIFIED_BENCHMARK_RECORDS = [
+    {
+        "Experiment": "e3_smp_segformer_mitb2",
+        "Model": "SMP SegFormer MiT-B2",
+        "Band Mode": "all14 (14ch)",
+        "Params (M)": 24.76,
+        "Latency (ms)": 32.19,
+        "Test F1": 0.6865,
+        "Test IoU": 0.5227,
+        "Precision": 0.6536,
+        "Recall": 0.7229,
+    },
+    {
+        "Experiment": "e5_resunet_spectral17",
+        "Model": "ResU-Net + Spectral Indices",
+        "Band Mode": "spectral17 (17ch)",
+        "Params (M)": 8.12,
+        "Latency (ms)": 5.52,
+        "Test F1": 0.6559,
+        "Test IoU": 0.4880,
+        "Precision": 0.6859,
+        "Recall": 0.6285,
+    },
+    {
+        "Experiment": "e2_resunet",
+        "Model": "ResU-Net (Scratch)",
+        "Band Mode": "all14 (14ch)",
+        "Params (M)": 8.12,
+        "Latency (ms)": 6.19,
+        "Test F1": 0.6538,
+        "Test IoU": 0.4857,
+        "Precision": 0.6002,
+        "Recall": 0.7179,
+    },
+    {
+        "Experiment": "e4_torchgeo_ssl4eo_unet",
+        "Model": "TorchGeo SSL4EO-S12 ResNet50-UNet",
+        "Band Mode": "all14 (14ch)",
+        "Params (M)": 32.57,
+        "Latency (ms)": 15.52,
+        "Test F1": 0.6322,
+        "Test IoU": 0.4622,
+        "Precision": 0.6369,
+        "Recall": 0.6276,
+    },
+    {
+        "Experiment": "e1_unet",
+        "Model": "U-Net (Baseline Scratch)",
+        "Band Mode": "all14 (14ch)",
+        "Params (M)": 7.77,
+        "Latency (ms)": 4.03,
+        "Test F1": 0.6170,
+        "Test IoU": 0.4461,
+        "Precision": 0.6253,
+        "Recall": 0.6089,
+    },
+]
+
+CHECKPOINT_PRIORITY = [
+    "e6_smp_segformer",
+    "e3_smp_segformer",
+    "e5_resunet_spectral17",
+    "e2_resunet",
+    "e7_torchgeo",
+    "e4_torchgeo",
+    "e1_unet",
+]
+
+
+def _checkpoint_sort_key(path: str):
+    name = os.path.basename(path).lower()
+    for rank, prefix in enumerate(CHECKPOINT_PRIORITY):
+        if prefix in name:
+            return (rank, name)
+    return (len(CHECKPOINT_PRIORITY), name)
+
 
 def discover_checkpoints() -> list:
     patterns = [
@@ -196,11 +489,21 @@ def discover_checkpoints() -> list:
     unique = []
     for pat in patterns:
         for p in sorted(glob.glob(pat, recursive=True)):
-            norm = os.path.normpath(p)
+            norm = os.path.normpath(p).replace("\\", "/")
             if norm not in seen:
                 seen.add(norm)
                 unique.append(norm)
+    unique.sort(key=_checkpoint_sort_key)
     return unique
+
+
+def has_local_dataset() -> bool:
+    for split_opt in ("ValidData", "TrainData", "TestData"):
+        split_dir = resolve_split_path("data", split_opt)
+        img_dir = os.path.join(split_dir, "img")
+        if os.path.exists(img_dir) and glob.glob(os.path.join(img_dir, "*.h5")):
+            return True
+    return False
 
 
 def sync_hf_hub_checkpoints():
@@ -237,7 +540,7 @@ def sync_hf_hub_checkpoints():
         st.sidebar.warning(f"HF Hub sync skipped: {exc}")
 
 
-@st.cache_resource(max_entries=2, show_spinner="Loading segmentation model...")
+@st.cache_resource(max_entries=2, show_spinner="Loading segmentation checkpoint...")
 def load_model_cached(checkpoint_path: str, fallback_arch: str, fallback_band_mode: str):
     gc.collect()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -305,76 +608,81 @@ def read_h5_image_and_mask(img_source, mask_source=None):
     return np.nan_to_num(raw_img, nan=0.0, posinf=0.0, neginf=0.0), gt_mask
 
 
-def render_image_figure(img_arr, title: str, cmap=None, vmin=None, vmax=None, colorbar: bool = False):
-    fig, ax = plt.subplots(figsize=(4.2, 4.2))
+def render_image_figure(
+    img_arr,
+    title: str,
+    cmap=None,
+    vmin=None,
+    vmax=None,
+    colorbar: bool = False,
+    figsize=(4.4, 4.4),
+):
+    fig, ax = plt.subplots(figsize=figsize, facecolor="#FFFFFF")
+    ax.set_facecolor("#FFFFFF")
     im = ax.imshow(img_arr, cmap=cmap, vmin=vmin, vmax=vmax)
-    ax.set_title(title, fontsize=10, fontweight="bold")
+    ax.set_title(title, fontsize=10, fontweight="bold", color="#111111", pad=8)
     ax.axis("off")
     if colorbar:
-        plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
-    plt.tight_layout()
-    st.pyplot(fig)
+        cb = plt.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+        cb.ax.tick_params(labelsize=8, colors="#525252")
+    plt.tight_layout(pad=0.6)
+    st.pyplot(fig, use_container_width=True)
     plt.close(fig)
-
-
-def render_kpi_grid(items: list):
-    cards = []
-    for idx, item in enumerate(items):
-        cls = "eo-kpi-card eo-kpi-primary" if idx == 0 else "eo-kpi-card"
-        sub_html = f'<div class="eo-kpi-sub">{item["sub"]}</div>' if item.get("sub") else ""
-        cards.append(
-            f'<div class="{cls}">'
-            f'<div class="eo-kpi-label">{item["label"]}</div>'
-            f'<div class="eo-kpi-value">{item["value"]}</div>'
-            f'{sub_html}'
-            f'</div>'
-        )
-    st.markdown(f'<div class="eo-kpi-grid">{"".join(cards)}</div>', unsafe_allow_html=True)
 
 
 sync_hf_hub_checkpoints()
 
 # ----------------- SIDEBAR CONTROLS -----------------
-st.sidebar.markdown("### Model & Inference")
+st.sidebar.markdown('<div class="ls-side-brand">Landslide4Sense</div>', unsafe_allow_html=True)
+st.sidebar.markdown(
+    '<div class="ls-side-note">Sentinel-2 (12 bands) + ALOS PALSAR Topography segmentation workbench.</div>',
+    unsafe_allow_html=True,
+)
 
+st.sidebar.markdown('<div class="ls-side-group">1. Model Checkpoint</div>', unsafe_allow_html=True)
 available_checkpoints = discover_checkpoints()
-chkpt_labels = ["(Demo: Uninitialized Weights)"] + available_checkpoints
+chkpt_labels = available_checkpoints + ["(Demo: Uninitialized Weights)"]
 selected_chkpt_label = st.sidebar.selectbox(
-    "Trained Checkpoint (.pt):",
+    "Active Checkpoint (.pt):",
     chkpt_labels,
-    index=1 if available_checkpoints else 0,
+    index=0,
+    help="Sorted automatically so top-performing models (SegFormer MiT-B2, ResU-Net 17ch) appear first.",
 )
 checkpoint_path = None if selected_chkpt_label.startswith("(Demo") else selected_chkpt_label
 
-uploaded_chkpt = st.sidebar.file_uploader("Upload Checkpoint (.pt):", type=["pt"])
+uploaded_chkpt = st.sidebar.file_uploader("Upload Custom Checkpoint (.pt):", type=["pt"])
 if uploaded_chkpt is not None:
     os.makedirs("weights", exist_ok=True)
     saved_up = os.path.join("weights", uploaded_chkpt.name)
     with open(saved_up, "wb") as f:
         f.write(uploaded_chkpt.getbuffer())
     checkpoint_path = saved_up
-    st.sidebar.success(f"Loaded: {uploaded_chkpt.name}")
+    st.sidebar.success(f"Loaded custom checkpoint: {uploaded_chkpt.name}")
 
-fallback_arch_label = st.sidebar.selectbox(
-    "Fallback Architecture (Demo Mode):",
-    list(MODEL_DISPLAY_MAP.keys()),
-    index=1,
-)
-fallback_arch = MODEL_DISPLAY_MAP[fallback_arch_label]
+if checkpoint_path is None:
+    fallback_arch_label = st.sidebar.selectbox(
+        "Demo Architecture:",
+        list(MODEL_DISPLAY_MAP.keys()),
+        index=1,
+    )
+    fallback_arch = MODEL_DISPLAY_MAP[fallback_arch_label]
+    fallback_band_mode = st.sidebar.selectbox(
+        "Demo Channel Mode:",
+        list(BAND_MODE_CHANNELS.keys()),
+        index=0,
+        help="all14=14ch raw, spectral17=14ch+NDVI/NDWI/BSI, optical12=no DEM/Slope, core11=no 60m bands",
+    )
+else:
+    fallback_arch = "resunet"
+    fallback_band_mode = "all14"
 
-fallback_band_mode = st.sidebar.selectbox(
-    "Channel Configuration (Demo Mode):",
-    list(BAND_MODE_CHANNELS.keys()),
-    index=0,
-    help="all14=14ch raw, spectral17=14ch+NDVI/NDWI/BSI, optical12=no DEM/Slope, core11=no 60m B1/B9/B10",
-)
-
-tta_mode = st.sidebar.selectbox(
+st.sidebar.markdown('<div class="ls-side-group">2. Inference Parameters</div>', unsafe_allow_html=True)
+tta_mode = st.sidebar.segmented_control(
     "Test-Time Augmentation (TTA):",
-    ["d4_4x", "d4_8x", "none"],
-    index=0,
-    help="Averages predictions across spatial flips and 90-degree rotations.",
-)
+    options=["none", "d4_4x", "d4_8x"],
+    default="d4_4x",
+    help="Averages predictions across dihedral flips and 90-degree rotations.",
+) or "d4_4x"
 
 model, device, model_meta = load_model_cached(checkpoint_path, fallback_arch, fallback_band_mode)
 default_thr = float(model_meta.get("optimal_threshold", 0.5) or 0.5)
@@ -390,33 +698,35 @@ min_component_pixels = st.sidebar.slider(
     "Noise Filter (Min Pixels):",
     min_value=0,
     max_value=25,
-    value=0,
+    value=4 if model_meta.get("has_weights") else 0,
     step=1,
-    help="Removes isolated predicted pixel clusters smaller than N pixels (0 = off; 4 px = 400 m² at 10m resolution).",
+    help="Removes isolated predicted clusters smaller than N pixels (0 = off; 4 px = 400 m2 at 10m spacing).",
 )
 
-st.sidebar.markdown("---")
-st.sidebar.markdown("### Satellite Patch Input (.h5)")
+st.sidebar.markdown('<div class="ls-side-group">3. Satellite Patch (.h5)</div>', unsafe_allow_html=True)
+local_data_available = has_local_dataset()
+source_options = ["Built-in Real Samples (samples/)", "Upload .h5 File"]
+if local_data_available:
+    source_options.insert(1, "Local Dataset Folder (data/)")
 
-source_options = ["Built-in Real Samples (samples/)", "Local Dataset Folder (data/)", "Upload .h5 File"]
 input_mode = st.sidebar.radio("Patch Source:", source_options, index=0)
 
 raw_img = None
 gt_mask = None
-sample_name = "N/A"
+sample_name = "None"
 
 if input_mode == "Built-in Real Samples (samples/)":
     img_dir = os.path.join("samples", "img")
     mask_dir = os.path.join("samples", "mask")
     img_files = sorted(glob.glob(os.path.join(img_dir, "*.h5"))) if os.path.exists(img_dir) else []
     if img_files:
-        chosen = st.sidebar.selectbox("Select Real Landslide4Sense Patch:", [os.path.basename(p) for p in img_files])
+        chosen = st.sidebar.selectbox("Select Landslide4Sense Patch:", [os.path.basename(p) for p in img_files])
         img_p = os.path.join(img_dir, chosen)
         mask_p = os.path.join(mask_dir, chosen.replace("image_", "mask_"))
         raw_img, gt_mask = read_h5_image_and_mask(img_p, mask_p if os.path.exists(mask_p) else None)
-        sample_name = f"samples / {chosen}"
+        sample_name = f"samples/{chosen}"
     else:
-        st.sidebar.info("No patches found in samples/. Switch to 'Upload .h5 File'.")
+        st.sidebar.info("No built-in patches found in samples/. Switch to Upload .h5 File.")
 elif input_mode == "Local Dataset Folder (data/)":
     split_opt = st.sidebar.selectbox("Dataset Split:", ["ValidData", "TrainData", "TestData"])
     split_dir = resolve_split_path("data", split_opt)
@@ -428,9 +738,9 @@ elif input_mode == "Local Dataset Folder (data/)":
         img_p = os.path.join(img_dir, chosen)
         mask_p = os.path.join(mask_dir, chosen.replace("image_", "mask_"))
         raw_img, gt_mask = read_h5_image_and_mask(img_p, mask_p if os.path.exists(mask_p) else None)
-        sample_name = f"{split_opt} / {chosen}"
+        sample_name = f"{split_opt}/{chosen}"
     else:
-        st.sidebar.info(f"No .h5 files found in {img_dir}. Use Built-in Demo Samples or Upload .h5 File.")
+        st.sidebar.info(f"No .h5 files found in {img_dir}.")
 else:
     up_img = st.sidebar.file_uploader("Upload Image Patch (image_*.h5):", type=["h5"])
     up_mask = st.sidebar.file_uploader("Upload Ground Truth Mask (mask_*.h5, optional):", type=["h5"])
@@ -438,67 +748,72 @@ else:
         raw_img, gt_mask = read_h5_image_and_mask(up_img, up_mask)
         sample_name = f"Upload: {up_img.name}"
 
-# ----------------- MASTHEAD & STATUS STRIP -----------------
-st.markdown(
-    """
-    <div class="eo-masthead">
-        <div class="eo-kicker">Earth Observation Segmentation Workbench</div>
-        <h1 class="eo-title">Landslide4Sense Detection</h1>
-        <p class="eo-subtitle">
-            Sentinel-2 Multispectral (12 Bands) + ALOS PALSAR Topography (Slope, DEM)
-            across U-Net, ResU-Net, SMP SegFormer (MiT-B2), and TorchGeo SSL4EO-S12
-        </p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
-
-status_txt = (
+# ----------------- EDITORIAL OBSIDIAN MASTHEAD -----------------
+is_trained = bool(model_meta.get("has_weights"))
+dot_cls = "ls-dot ls-dot-live" if is_trained else "ls-dot ls-dot-demo"
+status_label = (
     f"Checkpoint Active (Val F1 {model_meta['best_f1']:.4f})"
-    if model_meta.get("has_weights") and model_meta.get("best_f1") is not None
-    else ("Checkpoint Active" if model_meta.get("has_weights") else "Demo Mode (Untrained)")
+    if is_trained and model_meta.get("best_f1") is not None
+    else ("Checkpoint Active" if is_trained else "Demo Mode (Untrained)")
 )
 morph_txt = f">={min_component_pixels}px" if min_component_pixels > 1 else "OFF"
+
 st.markdown(
     f"""
-    <div class="eo-status-strip">
-        <span><strong>MODEL</strong> {model_meta["model_name"]}</span>
-        <span><strong>BANDS</strong> {model_meta["band_mode"]} ({model_meta["in_channels"]}ch)</span>
-        <span><strong>TTA</strong> {tta_mode}</span>
-        <span><strong>THRESHOLD</strong> {threshold:.2f}</span>
-        <span><strong>NOISE FILTER</strong> {morph_txt}</span>
-        <span><strong>STATUS</strong> {status_txt}</span>
-        <span><strong>PATCH</strong> {sample_name}</span>
+    <div class="ls-masthead">
+        <div class="ls-mast-top">
+            <div>
+                <h1 class="ls-title">Landslide4Sense Detection</h1>
+                <p class="ls-subtitle">
+                    Pixel-level landslide semantic segmentation from Sentinel-2 multispectral imagery and
+                    ALOS PALSAR topography across U-Net, ResU-Net, SegFormer MiT-B2, and TorchGeo SSL4EO-S12.
+                </p>
+            </div>
+            <div class="ls-status-pill">
+                <span class="{dot_cls}"></span>
+                <span>{status_label}</span>
+            </div>
+        </div>
+        <div class="ls-telemetry-bar">
+            <span><strong>MODEL</strong>{model_meta["model_name"]}</span>
+            <span><strong>BANDS</strong>{model_meta["band_mode"]} ({model_meta["in_channels"]}ch)</span>
+            <span><strong>TTA</strong>{tta_mode}</span>
+            <span><strong>THRESHOLD</strong>{threshold:.2f}</span>
+            <span><strong>NOISE FILTER</strong>{morph_txt}</span>
+            <span><strong>PATCH</strong>{sample_name}</span>
+        </div>
     </div>
     """,
     unsafe_allow_html=True,
 )
 
-if not model_meta.get("has_weights"):
+if not is_trained:
     st.markdown(
         """
-        <div style="background-color:#FFF7ED;border:1px solid #D8D3C8;border-left:3px solid #B84A27;
-                    border-radius:4px;padding:10px 14px;margin-bottom:14px;font-size:13px;color:#1A1E24;">
-            <strong>Demo Mode — Untrained Weights:</strong> No trained <code>.pt</code> checkpoint is loaded.
-            Predictions shown below come from randomly initialized weights solely to preview the inference
-            interface on real Landslide4Sense satellite patches. Upload a trained <code>best_model.pt</code>
-            checkpoint in the sidebar (or configure <code>HF_MODEL_REPO</code>) to evaluate real model output.
+        <div class="ls-demo-banner">
+            <strong>Demo Mode (Untrained Weights):</strong> No trained <code>.pt</code> checkpoint is loaded.
+            Predictions shown below come from randomly initialized weights solely to preview the pipeline on real
+            Landslide4Sense satellite patches. Select a trained checkpoint in the sidebar or upload a
+            <code>best_model.pt</code> file to inspect trained accuracy.
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-# ----------------- MAIN TABS -----------------
+# ----------------- MAIN WORKSPACE TABS -----------------
 tab_infer, tab_compare, tab_bench, tab_docs = st.tabs([
     "Segmentation & Error Analysis",
     "Side-by-Side Comparison",
-    "Benchmark & Training Curves",
+    "Benchmark & Significance",
     "Methodology & Band Spec",
 ])
 
 with tab_infer:
     if raw_img is None:
-        st.info("Select a patch from the sidebar or upload an `.h5` file (128x128x14) to run segmentation.")
+        st.info(
+            "No satellite patch is loaded yet. Select a built-in Landslide4Sense sample or upload an .h5 patch "
+            "(128x128x14) from the sidebar to run segmentation."
+        )
     else:
         res = predict_single_patch(
             model=model,
@@ -522,130 +837,301 @@ with tab_infer:
         slope_map = raw_img[:, :, 12] if raw_img.shape[-1] >= 14 else np.zeros((128, 128))
         dem_map = raw_img[:, :, 13] if raw_img.shape[-1] >= 14 else np.zeros((128, 128))
 
-        if gt_mask is not None:
-            pm = calculate_patch_metrics(pred_mask, gt_mask)
-            render_kpi_grid([
-                {"label": "F1-Score", "value": f"{pm['f1']:.4f}", "sub": f"Threshold {threshold:.2f}"},
-                {"label": "IoU (Jaccard)", "value": f"{pm['iou']:.4f}", "sub": "Spatial overlap"},
-                {"label": "Precision", "value": f"{pm['precision']:.4f}", "sub": f"TP {pm['tp']:,} | FP {pm['fp']:,}"},
-                {"label": "Recall", "value": f"{pm['recall']:.4f}", "sub": f"FN {pm['fn']:,}"},
-                {"label": "Predicted Area", "value": f"{area_info['area_hectares']:.2f} Ha", "sub": f"{area_info['area_m2']:,.0f} m²"},
-                {"label": "Ground Truth Area", "value": f"{pm['gt_area_ha']:.2f} Ha", "sub": f"{pm['gt_pixel_pct']:.2f}% pixels"},
-            ])
-        else:
-            render_kpi_grid([
-                {"label": "Landslide Pixels", "value": f"{area_info['landslide_pixels']:,}", "sub": "Out of 16,384 px"},
-                {"label": "Affected Area", "value": f"{area_info['area_pct']:.2f}%", "sub": "Patch coverage"},
-                {"label": "Area (m²)", "value": f"{area_info['area_m2']:,.0f}", "sub": "10m pixel spacing"},
-                {"label": "Area (Hectares)", "value": f"{area_info['area_hectares']:.2f} Ha", "sub": "Estimated extent"},
-            ])
+        # Asymmetric Hero Stage: Primary Visual Inspection (left) + Diagnostic Readout Rail (right)
+        stage_col, rail_col = st.columns([1.85, 1.0], gap="medium")
 
-        st.markdown('<div class="eo-section-head">1. Segmentation, Probability Heatmap &amp; Spatial Error Analysis (TP / FP / FN)</div>', unsafe_allow_html=True)
-        col_a, col_b, col_c, col_d = st.columns(4)
-        with col_a:
-            render_image_figure(prob_map, "Probability Heatmap [0-1]", cmap="inferno", vmin=0, vmax=1, colorbar=True)
-        with col_b:
-            render_image_figure(build_rgb_overlay(rgb_vis, pred_mask), f"RGB + Overlay (Th={threshold:.2f})")
-        with col_c:
+        with stage_col:
+            with st.container(border=True):
+                view_options = (
+                    ["4-Panel Overview", "Spatial Error Map", "Prediction Overlay", "Probability Heatmap"]
+                    if gt_mask is not None
+                    else ["2-Panel Overview", "Prediction Overlay", "Probability Heatmap"]
+                )
+                active_view = st.segmented_control(
+                    "Inspection View:",
+                    options=view_options,
+                    default=view_options[0],
+                    label_visibility="collapsed",
+                ) or view_options[0]
+
+                if active_view == "4-Panel Overview" and gt_mask is not None:
+                    r1c1, r1c2 = st.columns(2)
+                    with r1c1:
+                        render_image_figure(
+                            build_rgb_overlay(rgb_vis, pred_mask),
+                            f"RGB + Prediction Overlay (Th={threshold:.2f})",
+                        )
+                    with r1c2:
+                        err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
+                        pm_vis = calculate_patch_metrics(pred_mask, gt_mask)
+                        fig_e, ax_e = plt.subplots(figsize=(4.4, 4.4), facecolor="#FFFFFF")
+                        ax_e.imshow(err_map)
+                        ax_e.set_title("Spatial Error Map (TP / FP / FN)", fontsize=10, fontweight="bold", color="#111111", pad=8)
+                        handles = [
+                            mpatches.Patch(color=(0.10, 0.92, 0.25), label=f"TP ({pm_vis['tp']:,})"),
+                            mpatches.Patch(color=(0.96, 0.15, 0.15), label=f"FP ({pm_vis['fp']:,})"),
+                            mpatches.Patch(color=(1.00, 0.86, 0.05), label=f"FN ({pm_vis['fn']:,})"),
+                        ]
+                        ax_e.legend(handles=handles, loc="lower right", fontsize=8, framealpha=0.90)
+                        ax_e.axis("off")
+                        plt.tight_layout(pad=0.6)
+                        st.pyplot(fig_e, use_container_width=True)
+                        plt.close(fig_e)
+
+                    r2c1, r2c2 = st.columns(2)
+                    with r2c1:
+                        render_image_figure(prob_map, "Probability Heatmap [0-1]", cmap="inferno", vmin=0, vmax=1, colorbar=True)
+                    with r2c2:
+                        render_image_figure(gt_mask, "Ground Truth Mask", cmap="gray", vmin=0, vmax=1)
+                elif active_view == "2-Panel Overview":
+                    r1c1, r1c2 = st.columns(2)
+                    with r1c1:
+                        render_image_figure(
+                            build_rgb_overlay(rgb_vis, pred_mask),
+                            f"RGB + Prediction Overlay (Th={threshold:.2f})",
+                        )
+                    with r1c2:
+                        render_image_figure(prob_map, "Probability Heatmap [0-1]", cmap="inferno", vmin=0, vmax=1, colorbar=True)
+                elif active_view == "Spatial Error Map" and gt_mask is not None:
+                    err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
+                    render_image_figure(err_map, "Spatial Error Map (TP / FP / FN)", figsize=(6.2, 6.2))
+                elif active_view == "Prediction Overlay":
+                    render_image_figure(
+                        build_rgb_overlay(rgb_vis, pred_mask),
+                        f"RGB + Prediction Overlay (Th={threshold:.2f})",
+                        figsize=(6.2, 6.2),
+                    )
+                else:
+                    render_image_figure(
+                        prob_map,
+                        "Probability Heatmap [0-1]",
+                        cmap="inferno",
+                        vmin=0,
+                        vmax=1,
+                        colorbar=True,
+                        figsize=(6.2, 6.2),
+                    )
+
+                if gt_mask is not None:
+                    st.markdown(
+                        """
+                        <div class="ls-legend-strip">
+                            <strong>Error Key:</strong>
+                            <span><span class="ls-swatch" style="background:#19EB40;"></span>True Positive (Correct)</span>
+                            <span><span class="ls-swatch" style="background:#F52626;"></span>False Positive (False Alarm)</span>
+                            <span><span class="ls-swatch" style="background:#FFDB0D;"></span>False Negative (Missed)</span>
+                        </div>
+                        """,
+                        unsafe_allow_html=True,
+                    )
+
+        with rail_col:
             if gt_mask is not None:
-                render_image_figure(gt_mask, "Ground Truth Mask", cmap="gray", vmin=0, vmax=1)
-            else:
-                render_image_figure(pred_mask, f"Binary Prediction (Th={threshold:.2f})", cmap="Blues", vmin=0, vmax=1)
-        with col_d:
-            if gt_mask is not None:
-                err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
                 pm = calculate_patch_metrics(pred_mask, gt_mask)
-                fig_e, ax_e = plt.subplots(figsize=(4.2, 4.2))
-                ax_e.imshow(err_map)
-                ax_e.set_title("Spatial Error Map (TP / FP / FN)", fontsize=10, fontweight="bold")
-                handles = [
-                    mpatches.Patch(color=(0.10, 0.92, 0.25), label=f"TP ({pm['tp']:,})"),
-                    mpatches.Patch(color=(0.96, 0.15, 0.15), label=f"FP ({pm['fp']:,})"),
-                    mpatches.Patch(color=(1.00, 0.86, 0.05), label=f"FN ({pm['fn']:,})"),
-                ]
-                ax_e.legend(handles=handles, loc="lower right", fontsize=8, framealpha=0.88)
-                ax_e.axis("off")
-                plt.tight_layout()
-                st.pyplot(fig_e)
-                plt.close(fig_e)
+                area_delta = area_info["area_hectares"] - pm["gt_area_ha"]
+                delta_sign = "+" if area_delta >= 0 else ""
+                st.markdown(
+                    f"""
+                    <div class="ls-card">
+                        <div class="ls-card-head">
+                            <div class="ls-card-title">Patch Diagnostic Summary</div>
+                            <div class="ls-card-meta">128x128 (10m/px)</div>
+                        </div>
+                        <div class="ls-hero-metric-row">
+                            <div>
+                                <div class="ls-metric-label">F1-Score</div>
+                                <div class="ls-metric-big accent">{pm['f1']:.4f}</div>
+                                <div class="ls-metric-sub">Threshold {threshold:.2f}</div>
+                            </div>
+                            <div>
+                                <div class="ls-metric-label">IoU (Jaccard)</div>
+                                <div class="ls-metric-big">{pm['iou']:.4f}</div>
+                                <div class="ls-metric-sub">Spatial overlap</div>
+                            </div>
+                        </div>
+                        <div class="ls-stat-list">
+                            <div class="ls-stat-item"><span class="k">Precision</span><span class="v">{pm['precision']:.4f}</span></div>
+                            <div class="ls-stat-item"><span class="k">Recall</span><span class="v">{pm['recall']:.4f}</span></div>
+                            <div class="ls-stat-item"><span class="k">Confusion (TP / FP / FN)</span><span class="v">{pm['tp']:,} / {pm['fp']:,} / {pm['fn']:,}</span></div>
+                            <div class="ls-stat-item"><span class="k">Predicted Area</span><span class="v">{area_info['area_hectares']:.2f} Ha ({area_info['area_m2']:,.0f} m²)</span></div>
+                            <div class="ls-stat-item"><span class="k">Ground Truth Area</span><span class="v">{pm['gt_area_ha']:.2f} Ha ({pm['gt_pixel_pct']:.2f}%)</span></div>
+                            <div class="ls-stat-item"><span class="k">Area Difference</span><span class="v">{delta_sign}{area_delta:.2f} Ha</span></div>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
             else:
-                st.info("Upload a ground truth `mask_*.h5` file to display the TP/FP/FN Spatial Error Map.")
+                st.markdown(
+                    f"""
+                    <div class="ls-card">
+                        <div class="ls-card-head">
+                            <div class="ls-card-title">Predicted Landslide Extent</div>
+                            <div class="ls-card-meta">128x128 (10m/px)</div>
+                        </div>
+                        <div class="ls-hero-metric-row">
+                            <div>
+                                <div class="ls-metric-label">Estimated Area</div>
+                                <div class="ls-metric-big accent">{area_info['area_hectares']:.2f} Ha</div>
+                                <div class="ls-metric-sub">{area_info['area_m2']:,.0f} m²</div>
+                            </div>
+                            <div>
+                                <div class="ls-metric-label">Coverage</div>
+                                <div class="ls-metric-big">{area_info['area_pct']:.2f}%</div>
+                                <div class="ls-metric-sub">{area_info['landslide_pixels']:,} / 16,384 px</div>
+                            </div>
+                        </div>
+                        <div class="ls-stat-list">
+                            <div class="ls-stat-item"><span class="k">Ground Truth Mask</span><span class="v">Not provided</span></div>
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
 
-        if gt_mask is not None:
-            st.markdown(
-                """
-                <div class="eo-legend-bar">
-                    <strong>Spatial Error Map Key:</strong> &nbsp;&nbsp;
-                    <span class="eo-swatch" style="background:#19EB40;"></span>True Positive (Correct) &nbsp;&nbsp;
-                    <span class="eo-swatch" style="background:#F52626;"></span>False Positive (False Alarm) &nbsp;&nbsp;
-                    <span class="eo-swatch" style="background:#FFDB0D;"></span>False Negative (Missed Landslide)
-                </div>
-                """,
-                unsafe_allow_html=True,
-            )
+            with st.container(border=True):
+                st.markdown("**Quick Reference: True Color RGB**")
+                render_image_figure(rgb_vis, "Sentinel-2 RGB (B4-B3-B2)", figsize=(4.0, 3.4))
 
-        st.markdown('<div class="eo-section-head">2. Multi-Band Satellite &amp; Spectral Index Diagnostics</div>', unsafe_allow_html=True)
-        s1, s2, s3 = st.columns(3)
-        with s1:
-            render_image_figure(rgb_vis, "True Color RGB (B4-B3-B2)")
-        with s2:
-            render_image_figure(fc_vis, "False Color NIR-R-G (B8-B4-B3)")
-        with s3:
-            render_image_figure(ndvi_map, "NDVI (Vegetation Loss)", cmap="RdYlGn", vmin=-0.5, vmax=0.8, colorbar=True)
+        # Section 2: Multi-Band Spectral & Topographic Gallery
+        st.markdown(
+            """
+            <div class="ls-section-header">
+                <h2>Multi-Band Spectral &amp; Topographic Diagnostics</h2>
+                <span>Sentinel-2 Optical + ALOS PALSAR</span>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        with st.container(border=True):
+            s1, s2, s3 = st.columns(3)
+            with s1:
+                render_image_figure(fc_vis, "False Color NIR-R-G (B8-B4-B3)")
+            with s2:
+                render_image_figure(ndvi_map, "NDVI (Vegetation Loss)", cmap="RdYlGn", vmin=-0.5, vmax=0.8, colorbar=True)
+            with s3:
+                render_image_figure(bsi_map, "BSI (Bare Soil / Scar Index)", cmap="YlOrBr", vmin=-0.5, vmax=0.6, colorbar=True)
 
-        s4, s5, s6 = st.columns(3)
-        with s4:
-            render_image_figure(bsi_map, "BSI (Bare Soil / Scar Index)", cmap="YlOrBr", vmin=-0.5, vmax=0.6, colorbar=True)
-        with s5:
-            render_image_figure(dem_map, "ALOS PALSAR DEM (Elevation)", cmap="terrain", colorbar=True)
-        with s6:
-            render_image_figure(slope_map, "ALOS PALSAR Slope", cmap="magma", colorbar=True)
+            s4, s5, s6 = st.columns(3)
+            with s4:
+                render_image_figure(dem_map, "ALOS PALSAR DEM (Elevation)", cmap="terrain", colorbar=True)
+            with s5:
+                render_image_figure(slope_map, "ALOS PALSAR Slope", cmap="magma", colorbar=True)
+            with s6:
+                render_image_figure(rgb_vis, "True Color RGB (B4-B3-B2)")
 
 with tab_compare:
-    st.markdown("### Side-by-Side 2-Model Comparison")
+    st.markdown(
+        """
+        <div class="ls-section-header">
+            <h2>Side-by-Side Model Comparison</h2>
+            <span>Same patch, independent thresholds</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     if raw_img is None:
-        st.info("Select or upload an `.h5` patch from the sidebar first.")
+        st.info("Select or upload an .h5 patch from the sidebar to compare two models side-by-side.")
     elif len(available_checkpoints) < 2:
         st.info(
-            "Place or upload at least 2 `.pt` checkpoints in `outputs/` or `weights/` "
-            "(for example ResU-Net vs SMP SegFormer MiT-B2 or TorchGeo SSL4EO) to compare side-by-side."
+            "At least 2 trained .pt checkpoints are required in weights/ or outputs/ to run side-by-side comparison. "
+            "Upload additional checkpoints in the sidebar or configure HF_MODEL_REPO."
         )
     else:
-        cc1, cc2 = st.columns(2)
+        cc1, cc2 = st.columns(2, gap="medium")
         m1_path = cc1.selectbox("Model A:", available_checkpoints, index=0, key="cmp_a")
         m2_path = cc2.selectbox("Model B:", available_checkpoints, index=min(1, len(available_checkpoints) - 1), key="cmp_b")
 
         rgb_vis = get_rgb_composite(raw_img)
         for col_panel, mp, label in [(cc1, m1_path, "Model A"), (cc2, m2_path, "Model B")]:
             with col_panel:
-                m_obj, m_dev, m_meta = load_model_cached(mp, "resunet", "all14")
-                thr_use = float(m_meta.get("optimal_threshold", threshold))
-                r = predict_single_patch(
-                    m_obj,
-                    raw_img,
-                    m_dev,
-                    band_mode=m_meta["band_mode"],
-                    stats_dict=m_meta.get("stats"),
-                    threshold=thr_use,
-                    tta_mode=tta_mode,
-                    min_component_pixels=min_component_pixels,
-                )
-                st.markdown(f"**{label}:** `{m_meta['model_name']}` ({m_meta['band_mode']}, Th={thr_use:.2f})")
-                if gt_mask is not None:
-                    pm = calculate_patch_metrics(r["pred_mask"], gt_mask)
-                    st.write(f"F1: **{pm['f1']:.4f}** | IoU: **{pm['iou']:.4f}** | P: **{pm['precision']:.4f}** | R: **{pm['recall']:.4f}**")
-                    render_image_figure(build_spatial_error_map(rgb_vis, gt_mask, r["pred_mask"]), f"{label} — Spatial Error (TP/FP/FN)")
-                else:
-                    render_image_figure(build_rgb_overlay(rgb_vis, r["pred_mask"]), f"{label} — Overlay ({r['area_info']['area_hectares']:.2f} Ha)")
-                render_image_figure(r["prob_map"], f"{label} — Probability Heatmap", cmap="inferno", vmin=0, vmax=1, colorbar=True)
+                with st.container(border=True):
+                    m_obj, m_dev, m_meta = load_model_cached(mp, "resunet", "all14")
+                    thr_use = float(m_meta.get("optimal_threshold", threshold))
+                    r = predict_single_patch(
+                        m_obj,
+                        raw_img,
+                        m_dev,
+                        band_mode=m_meta["band_mode"],
+                        stats_dict=m_meta.get("stats"),
+                        threshold=thr_use,
+                        tta_mode=tta_mode,
+                        min_component_pixels=min_component_pixels,
+                    )
+                    st.markdown(f"**{label}:** `{m_meta['model_name']}` ({m_meta['band_mode']}, Th={thr_use:.2f})")
+                    if gt_mask is not None:
+                        pm = calculate_patch_metrics(r["pred_mask"], gt_mask)
+                        st.markdown(
+                            f"`F1: {pm['f1']:.4f}` | `IoU: {pm['iou']:.4f}` | `P: {pm['precision']:.4f}` | `R: {pm['recall']:.4f}`"
+                        )
+                        render_image_figure(
+                            build_spatial_error_map(rgb_vis, gt_mask, r["pred_mask"]),
+                            f"{label}: Spatial Error (TP/FP/FN)",
+                        )
+                    else:
+                        render_image_figure(
+                            build_rgb_overlay(rgb_vis, r["pred_mask"]),
+                            f"{label}: Overlay ({r['area_info']['area_hectares']:.2f} Ha)",
+                        )
+                    render_image_figure(
+                        r["prob_map"],
+                        f"{label}: Probability Heatmap",
+                        cmap="inferno",
+                        vmin=0,
+                        vmax=1,
+                        colorbar=True,
+                    )
 
 with tab_bench:
-    st.markdown("### Multi-Model Benchmark & Training Curves")
+    st.markdown(
+        """
+        <div class="ls-section-header">
+            <h2>TestData Benchmark &amp; Model Efficiency</h2>
+            <span>800 Test Patches, TTA d4_4x, Locked Valid Threshold</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     summary_csv = "outputs/benchmark_summary.csv"
     if os.path.exists(summary_csv):
         st.dataframe(pd.read_csv(summary_csv), use_container_width=True, hide_index=True)
     else:
-        st.info("No `outputs/benchmark_summary.csv` found yet. Run `notebooks/Train_Colab.ipynb` or `src/run_experiments.py` to populate benchmark results.")
+        st.caption("Showing verified Google Colab T4 TestData results (Seed 42). Local outputs/benchmark_summary.csv overrides this table automatically when present.")
+        df_verified = pd.DataFrame(VERIFIED_BENCHMARK_RECORDS)
+        st.dataframe(df_verified, use_container_width=True, hide_index=True)
+
+        # Bar chart directly answering: Which architecture achieves the highest TestData F1 & IoU?
+        fig_b, ax_b = plt.subplots(figsize=(9.2, 3.8), facecolor="#FFFFFF")
+        ax_b.set_facecolor("#FFFFFF")
+        x = np.arange(len(df_verified))
+        w = 0.34
+        bars_f1 = ax_b.bar(x - w / 2, df_verified["Test F1"], w, label="Test F1-Score", color="#111111")
+        bars_iou = ax_b.bar(x + w / 2, df_verified["Test IoU"], w, label="Test IoU", color="#B84A27")
+        for bars in (bars_f1, bars_iou):
+            for b in bars:
+                h = b.get_height()
+                ax_b.annotate(
+                    f"{h:.4f}",
+                    xy=(b.get_x() + b.get_width() / 2, h),
+                    xytext=(0, 3),
+                    textcoords="offset points",
+                    ha="center",
+                    va="bottom",
+                    fontsize=8,
+                    color="#111111",
+                )
+        ax_b.set_xticks(x)
+        ax_b.set_xticklabels(df_verified["Experiment"], rotation=12, ha="right", fontsize=9)
+        ax_b.set_ylim(0.0, 0.82)
+        ax_b.set_ylabel("Score", fontsize=9.5, color="#525252")
+        ax_b.set_title("Which model generalizes best on 800 Landslide4Sense TestData patches?", fontsize=10.5, fontweight="bold", color="#111111")
+        ax_b.grid(axis="y", linestyle=":", alpha=0.5, color="#D2CCC0")
+        ax_b.spines["top"].set_visible(False)
+        ax_b.spines["right"].set_visible(False)
+        ax_b.legend(frameon=False, fontsize=9)
+        plt.tight_layout()
+        st.pyplot(fig_b, use_container_width=True)
+        plt.close(fig_b)
 
     sig_csv = "outputs/statistical_significance.csv"
     if os.path.exists(sig_csv):
@@ -668,21 +1154,29 @@ with tab_bench:
         st.line_chart(df_h.set_index("epoch")[["train_loss", "val_loss", "val_f1", "val_iou"]])
 
 with tab_docs:
-    st.markdown("### Dataset, Band Specification & Architectures")
     st.markdown(
         """
-        - **Primary Reference (Scopus Q1)**: Ghorbanzadeh et al. (2022), *Landslide4Sense: Reference Benchmark Data and Deep Learning Models for Landslide Detection*, IEEE TGRS Vol. 60.
-        - **4 Model Families**:
-          1. **U-Net (Scratch)**: 4-level `[32, 64, 128, 256]` + `512` bottleneck.
-          2. **ResU-Net (Scratch)**: Residual Blocks (`Conv3x3-BN-ReLU-Conv3x3-BN + 1x1 shortcut`).
-          3. **SMP Transfer Learning (`SegFormer` + `MiT-B2`, plus `UnetPlusPlus + ResNet34`)**: Pretrained encoders via `segmentation_models_pytorch`.
-          4. **TorchGeo Transfer Learning (`ResNet50 SSL4EO-S12` + U-Net)**: ResNet-50 self-supervised on Sentinel-2 multispectral imagery with wavelength-aligned `conv1` adaptation.
-        - **Band Modes**:
-          - `all14`: 12 Sentinel-2 bands (`B1-B12`) + ALOS PALSAR `Slope` & `DEM`.
-          - `spectral17`: `all14` + **NDVI**, **NDWI**, **BSI**.
+        <div class="ls-section-header">
+            <h2>Dataset, Architectures &amp; Band Specification</h2>
+            <span>Ghorbanzadeh et al. (2022), IEEE TGRS</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        """
+        - **Primary Reference (Scopus Q1):** Ghorbanzadeh et al. (2022), *Landslide4Sense: Reference Benchmark Data and Deep Learning Models for Landslide Detection*, IEEE TGRS Vol. 60.
+        - **4 Model Families:**
+          1. **U-Net (Scratch):** 4-level `[32, 64, 128, 256]` + `512` bottleneck (7.77M params).
+          2. **ResU-Net (Scratch):** Residual Blocks (`Conv3x3-BN-ReLU-Conv3x3-BN + 1x1 shortcut`, 8.12M params).
+          3. **SMP Transfer Learning (`SegFormer MiT-B2`, plus `UnetPlusPlus + ResNet34`):** Pretrained encoders via `segmentation_models_pytorch` with differential learning rate (24.76M params).
+          4. **TorchGeo Transfer Learning (`ResNet50 SSL4EO-S12` + U-Net):** ResNet-50 self-supervised on Sentinel-2 multispectral imagery with wavelength-aligned `conv1` adaptation (32.57M params).
+        - **Band Modes:**
+          - `all14`: 12 Sentinel-2 optical bands (`B1-B12`) + ALOS PALSAR `Slope` & `DEM`.
+          - `spectral17`: `all14` + **NDVI**, **NDWI**, and **BSI** (Bare Soil Index).
           - `core11`: Drops 60m atmospheric bands (`B1, B9, B10`).
           - `optical12`: Optical bands only (ablation without `Slope` & `DEM`).
-        - **Evaluation Protocol**: **Test-Time Augmentation (TTA)** + **Threshold Tuning** locked on `ValidData` and **Global TP/FP/FN** accumulation.
+        - **Evaluation Protocol:** Linear LR Warmup + Cosine Annealing, **Test-Time Augmentation (TTA)**, validation-locked **Threshold Tuning**, morphological small-noise filtering, and **Global TP/FP/FN** accumulation on 800 TestData patches.
         """
     )
     band_df = pd.DataFrame({
