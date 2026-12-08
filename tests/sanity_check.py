@@ -35,10 +35,17 @@ from src.dataset import (
     apply_sentinel2_scl_cloud_mask,
 )
 from src.losses import BCEDiceLoss, FocalDiceLoss
-from src.metrics import compute_landslide_area, calculate_patch_metrics, find_optimal_threshold
+from src.metrics import (
+    GlobalMetricsAccumulator,
+    compute_landslide_area,
+    calculate_patch_metrics,
+    compute_patch_level_detection_metrics,
+    find_optimal_threshold,
+)
 from src.inference import predict_with_tta, remove_small_components
 from src.train import build_scheduler, _atomic_torch_save
 from src.evaluate import benchmark_model_efficiency
+from src.ensemble import _normalize_weights, predict_ensemble_single_patch
 from src.run_experiments import _compute_statistical_significance
 from src.analysis import (
     plot_spatial_error_panel,
@@ -92,8 +99,15 @@ def test_2_real_samples_and_spectral_indices():
     print("\n" + "=" * 68)
     print("[TEST 2/7] Real Landslide4Sense Samples, Band Modes & Spectral Indices")
     print("=" * 68)
-    expected_samples = ["image_3.h5", "image_4.h5", "image_6.h5"]
-    for fname in expected_samples:
+    expected_samples = [
+        ("image_3.h5", 300),
+        ("image_4.h5", 300),
+        ("image_6.h5", 300),
+        ("image_test_165.h5", 100),
+        ("image_test_636.h5", 100),
+        ("image_test_788.h5", 100),
+    ]
+    for fname, min_px in expected_samples:
         ip = os.path.join("samples", "img", fname)
         mp = os.path.join("samples", "mask", fname.replace("image_", "mask_"))
         assert os.path.exists(ip) and os.path.exists(mp), f"Missing real sample pair: {fname}"
@@ -106,8 +120,8 @@ def test_2_real_samples_and_spectral_indices():
         mean_val = float(np.nanmean(arr))
         pos_px = int((msk > 0.5).sum())
         assert 0.2 < mean_val < 10.0, f"Unexpected scale for real Landslide4Sense patch: mean={mean_val}"
-        assert pos_px > 300, f"Expected informative landslide patch, got {pos_px} px"
-        print(f"  [PASS] Real patch {fname:<10} -> shape={arr.shape}, mean={mean_val:.3f}, landslide_px={pos_px}")
+        assert pos_px >= min_px, f"Expected informative landslide patch, got {pos_px} px"
+        print(f"  [PASS] Real patch {fname:<18} -> shape={arr.shape}, mean={mean_val:.3f}, landslide_px={pos_px}")
 
     raw, _ = _load_first_real_sample()
     raw_corrupt = raw.copy()
@@ -187,6 +201,21 @@ def test_5_lr_warmup_losses_and_threshold_tuning():
     assert lrs[-1] < 1e-5, f"Expected cosine decay near min_lr, got {lrs[-1]}"
     print(f"  [PASS] Linear Warmup -> Cosine LR: ep1={lrs[0]:.6f} -> ep6={lrs[5]:.6f} -> ep60={lrs[-1]:.6f}")
 
+    # Verify Macro F1, Pixel Accuracy, Patch-Level Detection, & Ensemble weight normalization
+    acc = GlobalMetricsAccumulator()
+    acc.tn, acc.fp, acc.fn, acc.tp = 12764848, 94821, 68585, 178946
+    gm = acc.compute()
+    assert abs(gm["macro_f1"] - 0.8401) < 0.001 and abs(gm["accuracy"] - 0.9875) < 0.001
+    nw = _normalize_weights(3, [0.45, 0.30, 0.25])
+    assert abs(sum(nw) - 1.0) < 1e-6 and abs(nw[0] - 0.45) < 1e-6
+    p_mock = [np.zeros((4, 1, 16, 16), dtype=np.float32)]
+    t_mock = [np.zeros((4, 1, 16, 16), dtype=np.float32)]
+    p_mock[0][:2, 0, :4, :4] = 0.9
+    t_mock[0][:2, 0, :4, :4] = 1.0
+    pdm = compute_patch_level_detection_metrics(p_mock, t_mock, threshold=0.5, min_positive_pixels=4)
+    assert pdm["f1"] > 0.99 and pdm["n_patches"] == 4
+    print(f"  [PASS] Macro F1={gm['macro_f1']:.4f}, Pixel Acc={gm['accuracy']*100:.2f}%, Patch Det F1={pdm['f1']:.4f}, Ensemble weights OK")
+
     logits = torch.randn(4, 1, 128, 128)
     empty_t = torch.zeros(4, 1, 128, 128)
     sparse_t = (torch.rand(4, 1, 128, 128) < 0.018).float()
@@ -265,6 +294,17 @@ def test_6_spatial_error_maps_hero_and_area():
         df_sig = _compute_statistical_significance(df_mock, output_dir=tmpdir)
         assert df_sig is not None and len(df_sig) == 1 and df_sig["Significant (p<0.05)"].iloc[0] == "Yes"
         print(f"  [PASS] Atomic save, Efficiency profiler ({eff['params_millions']}M, {eff['latency_ms_per_patch']}ms), & Wilcoxon test (p={df_sig['Wilcoxon p-value'].iloc[0]})")
+
+        # Verify mixed-channel Soft-Voting Ensemble single-patch inference (14ch + 17ch checkpoints)
+        ck14 = os.path.join(tmpdir, "m14.pt")
+        ck17 = os.path.join(tmpdir, "m17.pt")
+        m14 = get_model("unet", in_channels=14, features=[8, 16, 32, 64], bottleneck_dim=128)
+        m17 = get_model("unet", in_channels=17, features=[8, 16, 32, 64], bottleneck_dim=128)
+        _atomic_torch_save({"model_state_dict": m14.state_dict(), "config": {"model": {"name": "unet", "features": [8, 16, 32, 64], "bottleneck_dim": 128}, "dataset": {"band_mode": "all14", "channels": 14}}}, ck14)
+        _atomic_torch_save({"model_state_dict": m17.state_dict(), "config": {"model": {"name": "unet", "features": [8, 16, 32, 64], "bottleneck_dim": 128}, "dataset": {"band_mode": "spectral17", "channels": 17}}}, ck17)
+        ens_out = predict_ensemble_single_patch([ck14, ck17], raw, torch.device("cpu"), weights=[0.6, 0.4], tta_mode="none", min_component_pixels=4)
+        assert ens_out["prob_map"].shape == (128, 128) and ens_out["pred_mask"].shape == (128, 128)
+        print("  [PASS] Soft-Voting Ensemble (mixed 14ch + 17ch checkpoints) verified")
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
 

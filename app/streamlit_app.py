@@ -534,13 +534,27 @@ VERIFIED_BENCHMARK_RECORDS = [
     },
 ]
 
+# Verified Paired Wilcoxon Signed-Rank Test records (800 TestData patches, N=536 landslide-positive patches)
+VERIFIED_WILCOXON_RECORDS = [
+    {"Reference (Best) Model": "e3_smp_segformer_mitb2", "Compared Model": "e6_smp_segformer_mitb2_spectral17", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0073, "Wilcoxon p-value": 0.000175, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best) Model": "e3_smp_segformer_mitb2", "Compared Model": "e5_resunet_spectral17", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0258, "Wilcoxon p-value": 0.000001, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best) Model": "e3_smp_segformer_mitb2", "Compared Model": "e2_resunet", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0143, "Wilcoxon p-value": 0.695362, "Significant (p<0.05)": "No"},
+    {"Reference (Best) Model": "e3_smp_segformer_mitb2", "Compared Model": "a2_resunet_bce", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0067, "Wilcoxon p-value": 0.115056, "Significant (p<0.05)": "No"},
+    {"Reference (Best) Model": "e3_smp_segformer_mitb2", "Compared Model": "e4_torchgeo_ssl4eo_unet", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0340, "Wilcoxon p-value": 0.000058, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best) Model": "e3_smp_segformer_mitb2", "Compared Model": "a1_resunet_12ch", "Positive Patches (N)": 536, "Delta Mean Patch F1": 0.1027, "Wilcoxon p-value": 0.000000, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best) Model": "e3_smp_segformer_mitb2", "Compared Model": "e1_unet", "Positive Patches (N)": 536, "Delta Mean Patch F1": 0.0022, "Wilcoxon p-value": 0.915538, "Significant (p<0.05)": "No"},
+]
+
+# Ranked strictly by verified TestData F1-Score so the #1 champion (e3) loads by default
 CHECKPOINT_PRIORITY = [
-    "e6_smp_segformer",
     "e3_smp_segformer",
+    "e6_smp_segformer",
     "e5_resunet_spectral17",
     "e2_resunet",
-    "e7_torchgeo",
+    "a2_resunet_bce",
     "e4_torchgeo",
+    "e7_torchgeo",
+    "a1_resunet_12ch",
     "e1_unet",
 ]
 
@@ -840,7 +854,31 @@ if input_mode == "Built-in Real Samples (samples/)":
     mask_dir = os.path.join("samples", "mask")
     img_files = sorted(glob.glob(os.path.join(img_dir, "*.h5"))) if os.path.exists(img_dir) else []
     if img_files:
-        chosen = st.sidebar.selectbox("Select Landslide4Sense Patch:", [os.path.basename(p) for p in img_files])
+        sample_order = [
+            "image_test_636.h5",
+            "image_test_165.h5",
+            "image_3.h5",
+            "image_6.h5",
+            "image_4.h5",
+            "image_test_788.h5",
+        ]
+        sample_labels = {
+            "image_test_636.h5": "image_test_636.h5 (TestData: Clear Scar, 6.14 Ha)",
+            "image_test_165.h5": "image_test_165.h5 (TestData: Large Event, 19.53 Ha)",
+            "image_3.h5": "image_3.h5 (ValidData: Moderate, 9.17 Ha)",
+            "image_6.h5": "image_6.h5 (ValidData: Moderate, 9.73 Ha)",
+            "image_4.h5": "image_4.h5 (ValidData: Hard Case, 4.30 Ha)",
+            "image_test_788.h5": "image_test_788.h5 (TestData: Hard Failure Case, 1.37 Ha)",
+        }
+        basenames = sorted(
+            [os.path.basename(p) for p in img_files],
+            key=lambda fn: (sample_order.index(fn) if fn in sample_order else len(sample_order), fn),
+        )
+        chosen = st.sidebar.selectbox(
+            "Select Landslide4Sense Patch:",
+            basenames,
+            format_func=lambda fn: sample_labels.get(fn, fn),
+        )
         img_p = os.path.join(img_dir, chosen)
         mask_p = os.path.join(mask_dir, chosen.replace("image_", "mask_"))
         raw_img, gt_mask = read_h5_image_and_mask(img_p, mask_p if os.path.exists(mask_p) else None)
@@ -1210,6 +1248,10 @@ with tab_compare:
             "Upload additional checkpoints in the sidebar or configure HF_MODEL_REPO."
         )
     else:
+        st.caption(
+            "Memory guard active (max_entries=2 cached models + gc.collect). On free 1 GB Streamlit Cloud tiers, "
+            "avoid loading two 100MB+ backbones simultaneously if memory is tight."
+        )
         cc1, cc2 = st.columns(2, gap="medium")
         m1_path = cc1.selectbox("Model A:", available_checkpoints, index=0, key="cmp_a")
         m2_path = cc2.selectbox("Model B:", available_checkpoints, index=min(1, len(available_checkpoints) - 1), key="cmp_b")
@@ -1324,27 +1366,133 @@ with tab_bench:
         with bc2:
             with st.container(border=True):
                 sel_cm_exp = st.selectbox(
-                    "Inspect 800-Patch TestData Confusion Matrix:",
+                    "Inspect Model Confusion Matrix:",
                     [r["Experiment"] for r in VERIFIED_BENCHMARK_RECORDS],
                     index=0,
                 )
-                rec = next(r for r in VERIFIED_BENCHMARK_RECORDS if r["Experiment"] == sel_cm_exp)
-                fig_cm_test = plot_confusion_matrix(
-                    tn=rec["TN"],
-                    fp=rec["FP"],
-                    fn=rec["FN"],
-                    tp=rec["TP"],
-                    title=f"TestData Confusion Matrix ({rec['Model']})",
-                    subtitle=f"800 patches (13.1M px) | F1={rec['Test F1']:.4f} | IoU={rec['Test IoU']:.4f}",
-                    figsize=(5.2, 4.3),
-                )
-                st.pyplot(fig_cm_test, use_container_width=True)
-                plt.close(fig_cm_test)
+                cm_level = st.segmented_control(
+                    "Matrix Granularity:",
+                    options=["Pixel-Level (13.1M px)", "Patch-Level (800 patches)"],
+                    default="Pixel-Level (13.1M px)",
+                    label_visibility="collapsed",
+                ) or "Pixel-Level (13.1M px)"
 
+                rec = next(r for r in VERIFIED_BENCHMARK_RECORDS if r["Experiment"] == sel_cm_exp)
+                rep_json = os.path.join("outputs", f"{sel_cm_exp}_s42", "analysis", "evaluation_report.json")
+                live_patch_det = None
+                if os.path.exists(rep_json):
+                    try:
+                        with open(rep_json, "r", encoding="utf-8") as fj:
+                            rep_data = json.load(fj)
+                        live_patch_det = rep_data.get("test_patch_detection") or rep_data.get("valid_patch_detection")
+                    except Exception:
+                        live_patch_det = None
+
+                if cm_level == "Pixel-Level (13.1M px)":
+                    fig_cm_test = plot_confusion_matrix(
+                        tn=rec["TN"],
+                        fp=rec["FP"],
+                        fn=rec["FN"],
+                        tp=rec["TP"],
+                        title=f"TestData Confusion Matrix ({rec['Model']})",
+                        subtitle=f"800 patches (13.1M px) | F1={rec['Test F1']:.4f} | IoU={rec['Test IoU']:.4f}",
+                        figsize=(5.2, 4.3),
+                        unit="px",
+                    )
+                    st.pyplot(fig_cm_test, use_container_width=True)
+                    plt.close(fig_cm_test)
+                    if sel_cm_exp in ("e6_smp_segformer_mitb2_spectral17", "a1_resunet_12ch", "a2_resunet_bce") and not os.path.exists(rep_json):
+                        st.caption("Pixel counts derived from exact TestData Precision/Recall (247,531 positive GT pixels); re-run Colab Cell 6 to export raw integers.")
+                else:
+                    if live_patch_det is not None:
+                        fig_pcm = plot_confusion_matrix(
+                            tn=live_patch_det["tn"],
+                            fp=live_patch_det["fp"],
+                            fn=live_patch_det["fn"],
+                            tp=live_patch_det["tp"],
+                            title=f"Patch-Level Detection Matrix ({rec['Model']})",
+                            subtitle=(
+                                f"{live_patch_det['n_patches']} patches | Patch F1={live_patch_det['f1']:.4f} | "
+                                f"Acc={live_patch_det['accuracy']*100:.2f}%"
+                            ),
+                            figsize=(5.2, 4.3),
+                            unit="patches",
+                        )
+                        st.pyplot(fig_pcm, use_container_width=True)
+                        plt.close(fig_pcm)
+                    else:
+                        st.info(
+                            "Full 800-patch presence/absence counts are populated automatically when "
+                            f"`outputs/{sel_cm_exp}_s42/analysis/evaluation_report.json` is exported via Colab Cell 6 "
+                            "(~3 min, zero retraining)."
+                        )
+                        matching_ckpts = [p for p in available_checkpoints if sel_cm_exp in os.path.basename(p).lower()]
+                        sample_imgs = sorted(glob.glob(os.path.join("samples", "img", "*.h5")))
+                        if matching_ckpts and sample_imgs:
+                            if st.button(f"Evaluate Patch Matrix on {len(sample_imgs)} Built-in Samples", key="btn_mini_pm", use_container_width=True):
+                                m_obj, m_dev, m_meta = load_model_cached(matching_ckpts[0], "resunet", "all14")
+                                thr_u = float(m_meta.get("optimal_threshold", 0.5) or 0.5)
+                                p_tp = p_fp = p_fn = p_tn = 0
+                                for sip in sample_imgs:
+                                    smp = os.path.join("samples", "mask", os.path.basename(sip).replace("image_", "mask_"))
+                                    if not os.path.exists(smp):
+                                        continue
+                                    r_im, r_mk = read_h5_image_and_mask(sip, smp)
+                                    out = predict_single_patch(
+                                        m_obj, r_im, m_dev,
+                                        band_mode=m_meta["band_mode"],
+                                        stats_dict=m_meta.get("stats"),
+                                        threshold=thr_u,
+                                        tta_mode="none",
+                                        min_component_pixels=4,
+                                    )
+                                    gt_has = bool(r_mk.sum() >= 1)
+                                    pr_has = bool(out["pred_mask"].sum() >= 4)
+                                    if pr_has and gt_has:
+                                        p_tp += 1
+                                    elif pr_has and not gt_has:
+                                        p_fp += 1
+                                    elif not pr_has and gt_has:
+                                        p_fn += 1
+                                    else:
+                                        p_tn += 1
+                                fig_mini = plot_confusion_matrix(
+                                    tn=p_tn, fp=p_fp, fn=p_fn, tp=p_tp,
+                                    title=f"Built-in Samples Patch Matrix ({rec['Model']})",
+                                    subtitle=f"N={p_tp+p_fp+p_fn+p_tn} real Landslide4Sense patches | Th={thr_u:.2f}",
+                                    figsize=(5.0, 4.0),
+                                    unit="patches",
+                                )
+                                st.pyplot(fig_mini, use_container_width=True)
+                                plt.close(fig_mini)
+
+    ens_json = "outputs/ensemble_top3/ensemble_report.json"
+    if os.path.exists(ens_json):
+        try:
+            with open(ens_json, "r", encoding="utf-8") as fe:
+                ens_data = json.load(fe)
+            em = ens_data.get("test_tta_tuned") or ens_data.get("valid_tta_tuned")
+            ep = ens_data.get("test_patch_detection") or ens_data.get("valid_patch_detection")
+            if em:
+                st.markdown("#### Soft-Voting Ensemble Results (`src/ensemble.py`)")
+                ec1, ec2, ec3, ec4 = st.columns(4)
+                ec1.metric("Ensemble Landslide F1", f"{em['f1']:.4f}")
+                ec2.metric("Ensemble Macro F1", f"{em['macro_f1']:.4f}")
+                ec3.metric("Pixel Accuracy", f"{em['accuracy']*100:.2f}%")
+                ec4.metric("Patch Det F1", f"{ep['f1']:.4f}" if ep else "N/A")
+        except Exception:
+            pass
+
+    st.markdown("#### Paired Wilcoxon Signed-Rank Statistical Significance")
     sig_csv = "outputs/statistical_significance.csv"
     if os.path.exists(sig_csv):
-        st.markdown("#### Paired Wilcoxon Signed-Rank Statistical Significance")
         st.dataframe(pd.read_csv(sig_csv), use_container_width=True, hide_index=True)
+    else:
+        st.caption(
+            "Verified paired Wilcoxon test on N=536 landslide-positive TestData patches (reference: e3_smp_segformer_mitb2). "
+            "Note: Global/Micro F1 weights larger landslide scars proportionally, whereas Delta Mean Patch F1 weights every patch equally."
+        )
+        st.dataframe(pd.DataFrame(VERIFIED_WILCOXON_RECORDS), use_container_width=True, hide_index=True)
 
     cmp_png = "outputs/benchmark_comparison.png"
     if os.path.exists(cmp_png):

@@ -361,6 +361,10 @@ def train(
         print(f"[*] Resuming training state from: {target_resume}")
         chkpt = torch.load(target_resume, map_location=device, weights_only=False)
         model.load_state_dict(chkpt["model_state_dict"])
+        start_epoch = int(chkpt.get("epoch", 0)) + 1
+        best_f1 = float(chkpt.get("best_f1", -1.0))
+        best_epoch = int(chkpt.get("best_epoch", 0))
+        history = list(chkpt.get("history", []))
         if "optimizer_state_dict" in chkpt:
             optimizer.load_state_dict(chkpt["optimizer_state_dict"])
         if "scheduler_state_dict" in chkpt and chkpt["scheduler_state_dict"] is not None:
@@ -374,13 +378,31 @@ def train(
                 elif hasattr(scheduler, "T_max"):
                     scheduler.T_max = epochs
             except Exception as exc:
-                print(f"[Warning] Could not restore scheduler state ({exc}); continuing with fresh schedule.")
+                import warnings
+                print(
+                    f"[Warning] Could not restore scheduler state ({exc}); "
+                    f"rebuilding clean {sched_type} schedule aligned to epoch {start_epoch}/{epochs} (no warmup spike)."
+                )
+                for pg in optimizer.param_groups:
+                    base_lr = lr * encoder_lr_mult if pg.get("name") == "encoder" else lr
+                    pg["lr"] = base_lr
+                    pg["initial_lr"] = base_lr
+                min_lr = float(sched_cfg.get("min_lr", 1e-6))
+                if sched_type == "plateau":
+                    scheduler = torch.optim.lr_scheduler.ReduceLROnPlateau(
+                        optimizer, mode="max", factor=0.5, patience=5, min_lr=min_lr
+                    )
+                else:
+                    scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
+                        optimizer, T_max=max(1, epochs), eta_min=min_lr
+                    )
+                    completed_epochs = min(max(0, start_epoch - 1), epochs)
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        for _ in range(completed_epochs):
+                            scheduler.step()
         if "scaler_state_dict" in chkpt and use_amp:
             scaler.load_state_dict(chkpt["scaler_state_dict"])
-        start_epoch = int(chkpt.get("epoch", 0)) + 1
-        best_f1 = float(chkpt.get("best_f1", -1.0))
-        best_epoch = int(chkpt.get("best_epoch", 0))
-        history = list(chkpt.get("history", []))
         print(f"[*] Resumed at Epoch {start_epoch}/{epochs} | Previous Best Val F1: {best_f1:.4f} (ep {best_epoch})")
 
     if start_epoch > epochs:
