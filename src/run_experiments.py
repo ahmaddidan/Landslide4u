@@ -253,7 +253,7 @@ def _generate_hero_comparison(
     data_dir: str,
     output_dir: str,
     tta_mode: str = "d4_4x",
-    max_models: int = 5,
+    max_models: int = 10,
 ):
     """
     Loads the best checkpoint per experiment (up to `max_models`) and generates

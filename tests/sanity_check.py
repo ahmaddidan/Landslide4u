@@ -14,7 +14,6 @@ Comprehensive Verification Suite for Landslide4Sense Hybrid Pipeline:
 
 import os
 import sys
-import glob
 import h5py
 import tempfile
 import shutil
@@ -263,17 +262,17 @@ def test_6_spatial_error_maps_hero_and_area():
         plt.close(plot_threshold_sensitivity(sweep, 0.5, save_path=p3))
 
         hero_preds = [
-            {"name": "U-Net (14ch)", "pred_mask": np.roll(gt, shift=3, axis=0), "threshold": 0.50},
-            {"name": "ResU-Net (14ch)", "pred_mask": np.roll(gt, shift=2, axis=1), "threshold": 0.45},
-            {"name": "SMP SegFormer MiT-B2", "pred_mask": np.roll(gt, shift=1, axis=1), "threshold": 0.50},
-            {"name": "TorchGeo SSL4EO-S12", "pred_mask": gt.copy(), "threshold": 0.55},
+            {"name": f"M{i+1}: Model {i+1}\n(all14)", "pred_mask": np.roll(gt, shift=i % 4, axis=i % 2), "threshold": 0.50}
+            for i in range(8)
         ]
-        plt.close(plot_multi_model_comparison(raw, gt, hero_preds, save_path=p4))
+        p4_nogt = os.path.join(tmpdir, "hero_nogt.png")
+        plt.close(plot_multi_model_comparison(raw, gt, hero_preds, save_path=p4, max_cols=5, dpi=120))
+        plt.close(plot_multi_model_comparison(raw, None, hero_preds[:4], save_path=p4_nogt, max_cols=5, dpi=120))
         plt.close(plot_confusion_matrix(tn=12764848, fp=94821, fn=68585, tp=178946, save_path=p5))
 
-        for p in (p1, p2, p3, p4, p5):
+        for p in (p1, p2, p3, p4, p4_nogt, p5):
             assert os.path.exists(p) and os.path.getsize(p) > 5000, f"Figure missing or tiny: {p}"
-        print("  [PASS] Spatial Error Map, Multi-Band Diagnostics, Threshold Curve, 4-Model Hero, & Confusion Matrix PNG rendered")
+        print("  [PASS] Spatial Error Map, Multi-Band Diagnostics, Threshold Curve, All-8 Hero (2x5 + no-GT), & Confusion Matrix PNG rendered")
 
         # Verify atomic checkpoint save, efficiency profiler, and Wilcoxon statistical significance
         chk_p = os.path.join(tmpdir, "atomic_test.pt")

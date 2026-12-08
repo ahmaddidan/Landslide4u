@@ -301,14 +301,20 @@ def plot_model_benchmark_comparison(
 
 def plot_multi_model_comparison(
     raw_img_14ch: np.ndarray,
-    gt_mask: np.ndarray,
+    gt_mask: Optional[np.ndarray],
     model_predictions: List[Dict[str, Any]],
     title: str = "Multi-Model Qualitative Comparison (Spatial Error Maps)",
     save_path: Optional[str] = None,
+    max_cols: int = 5,
+    dpi: int = 240,
 ) -> plt.Figure:
     """
-    Publication-grade Hero Figure comparing RGB, Ground Truth, and N models side-by-side
-    using TP/FP/FN Spatial Error Maps with per-model F1 and IoU readouts.
+    Publication-grade Hero Figure comparing RGB, Ground Truth, and N models using
+    TP/FP/FN Spatial Error Maps with per-model F1 and IoU readouts.
+
+    Automatically uses a single row when `2 + N <= 6`, or wraps into a crisp multi-row
+    grid (e.g., 2x5 for RGB + Ground Truth + all 8 models) so panels remain legible.
+    Highlights the highest-F1 model on the patch with a crisp terracotta frame.
 
     Each item in `model_predictions` must contain:
       - 'name': str (display title)
@@ -316,59 +322,132 @@ def plot_multi_model_comparison(
       - optional 'threshold': float
     """
     n_models = len(model_predictions)
-    n_cols = 2 + n_models
+    has_gt = gt_mask is not None
+    total_panels = (2 if has_gt else 1) + n_models
+
+    if total_panels <= 6:
+        n_rows, n_cols = 1, total_panels
+    else:
+        n_cols = min(max_cols, total_panels)
+        n_rows = int(np.ceil(total_panels / n_cols))
+
     rgb_vis = get_rgb_composite(raw_img_14ch)
-    gt_area = compute_landslide_area(gt_mask)
 
-    fig, axes = plt.subplots(1, n_cols, figsize=(3.6 * n_cols, 4.3))
-    if n_cols == 1:
-        axes = [axes]
+    # Pre-compute metrics to highlight the top-F1 model on this patch
+    patch_metrics = []
+    best_f1 = -1.0
+    if has_gt:
+        for mp in model_predictions:
+            pm = calculate_patch_metrics(mp["pred_mask"], gt_mask)
+            patch_metrics.append(pm)
+            if pm["f1"] > best_f1:
+                best_f1 = pm["f1"]
 
-    axes[0].imshow(rgb_vis)
-    axes[0].set_title("Sentinel-2 RGB\n(B4-B3-B2)", fontsize=10, fontweight="bold")
-    axes[0].axis("off")
+    fig_w = 3.55 * n_cols
+    fig_h = 5.15 if n_rows == 1 else (4.35 * n_rows + 0.95)
+    fig, axes = plt.subplots(n_rows, n_cols, figsize=(fig_w, fig_h), facecolor="#FFFFFF")
+    axes_flat = np.array(axes).reshape(-1)
 
-    axes[1].imshow(gt_mask, cmap="gray", vmin=0, vmax=1)
-    axes[1].set_title(
-        f"Ground Truth Mask\n({gt_area['area_hectares']:.2f} Ha | {gt_area['landslide_pixels']:,} px)",
-        fontsize=10,
-        fontweight="bold",
-    )
-    axes[1].axis("off")
+    for ax in axes_flat:
+        ax.set_facecolor("#FFFFFF")
+        ax.set_xticks([])
+        ax.set_yticks([])
+        for sp in ax.spines.values():
+            sp.set_edgecolor("#E6E2D8")
+            sp.set_linewidth(1.0)
 
-    for idx, mp in enumerate(model_predictions):
-        ax = axes[2 + idx]
-        pred_mask = mp["pred_mask"]
-        err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
-        pm = calculate_patch_metrics(pred_mask, gt_mask)
-        thr_str = f" | t*={mp['threshold']:.2f}" if mp.get("threshold") is not None else ""
-        ax.imshow(err_map)
-        ax.set_title(
-            f"{mp['name']}\nF1={pm['f1']:.3f} | IoU={pm['iou']:.3f}{thr_str}",
-            fontsize=9.5,
+    # Panel 0: True Color RGB
+    axes_flat[0].imshow(rgb_vis)
+    axes_flat[0].set_title("Sentinel-2 RGB\n(B4-B3-B2)", fontsize=9.8, fontweight="bold", color="#111111", pad=7)
+
+    # Panel 1: Ground Truth (if provided)
+    offset = 1
+    if has_gt:
+        gt_area = compute_landslide_area(gt_mask)
+        axes_flat[1].imshow(gt_mask, cmap="gray", vmin=0, vmax=1)
+        axes_flat[1].set_title(
+            f"Ground Truth Mask\n({gt_area['area_hectares']:.2f} Ha | {gt_area['landslide_pixels']:,} px)",
+            fontsize=9.8,
             fontweight="bold",
+            color="#111111",
+            pad=7,
         )
-        ax.axis("off")
+        offset = 2
 
-    legend_handles = [
-        mpatches.Patch(color=(0.10, 0.92, 0.25), label="True Positive (Correct Landslide)"),
-        mpatches.Patch(color=(0.96, 0.15, 0.15), label="False Positive (False Alarm)"),
-        mpatches.Patch(color=(1.00, 0.86, 0.05), label="False Negative (Missed Landslide)"),
-    ]
-    fig.legend(
-        handles=legend_handles,
-        loc="lower center",
-        ncol=3,
-        fontsize=9,
-        frameon=True,
-        bbox_to_anchor=(0.5, -0.02),
+    # Model panels
+    for idx, mp in enumerate(model_predictions):
+        ax = axes_flat[offset + idx]
+        pred_mask = mp["pred_mask"]
+        thr_str = f" | t*={mp['threshold']:.2f}" if mp.get("threshold") is not None else ""
+        if has_gt:
+            pm = patch_metrics[idx]
+            err_map = build_spatial_error_map(rgb_vis, gt_mask, pred_mask)
+            ax.imshow(err_map)
+            is_top = (best_f1 > 0.0) and abs(pm["f1"] - best_f1) < 1e-6
+            title_color = "#B84A27" if is_top else "#111111"
+            ax.set_title(
+                f"{mp['name']}\nF1={pm['f1']:.3f} | IoU={pm['iou']:.3f}{thr_str}",
+                fontsize=9.2,
+                fontweight="bold",
+                color=title_color,
+                pad=7,
+            )
+            if is_top:
+                for sp in ax.spines.values():
+                    sp.set_edgecolor("#B84A27")
+                    sp.set_linewidth(2.4)
+        else:
+            ov = build_rgb_overlay(rgb_vis, pred_mask)
+            area_info = compute_landslide_area(pred_mask)
+            ax.imshow(ov)
+            ax.set_title(
+                f"{mp['name']}\nArea={area_info['area_hectares']:.2f} Ha{thr_str}",
+                fontsize=9.2,
+                fontweight="bold",
+                color="#111111",
+                pad=7,
+            )
+
+    # Hide any unused trailing cells in multi-row grids
+    for empty_i in range(total_panels, len(axes_flat)):
+        axes_flat[empty_i].axis("off")
+
+    if has_gt:
+        legend_handles = [
+            mpatches.Patch(color=(0.10, 0.92, 0.25), label="True Positive (Correct Landslide)"),
+            mpatches.Patch(color=(0.96, 0.15, 0.15), label="False Positive (False Alarm)"),
+            mpatches.Patch(color=(1.00, 0.86, 0.05), label="False Negative (Missed Landslide)"),
+            mpatches.Patch(facecolor="none", edgecolor="#B84A27", linewidth=2.0, label="Top F1 on Patch"),
+        ]
+        fig.legend(
+            handles=legend_handles,
+            loc="lower center",
+            ncol=4,
+            fontsize=8.8,
+            frameon=True,
+            edgecolor="#E6E2D8",
+            facecolor="#F6F4EF",
+            bbox_to_anchor=(0.5, 0.014),
+        )
+        bottom_margin = 0.075 if n_rows > 1 else 0.115
+    else:
+        bottom_margin = 0.025
+
+    top_margin = 0.865 if n_rows > 1 else 0.775
+    suptitle_y = 0.968 if n_rows > 1 else 0.955
+    fig.subplots_adjust(
+        left=0.015,
+        right=0.985,
+        top=top_margin,
+        bottom=bottom_margin,
+        wspace=0.08,
+        hspace=0.33 if n_rows > 1 else 0.10,
     )
-    fig.suptitle(title, fontsize=12.5, fontweight="bold", y=1.02)
-    plt.tight_layout(rect=[0, 0.06, 1, 0.98])
+    fig.suptitle(title, fontsize=12.8, fontweight="bold", color="#111111", y=suptitle_y)
 
     if save_path:
         os.makedirs(os.path.dirname(os.path.abspath(save_path)), exist_ok=True)
-        fig.savefig(save_path, dpi=300, bbox_inches="tight")
+        fig.savefig(save_path, dpi=dpi, bbox_inches="tight", pad_inches=0.22, facecolor="#FFFFFF")
     return fig
 
 

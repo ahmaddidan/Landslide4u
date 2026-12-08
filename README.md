@@ -33,6 +33,23 @@ Seluruh **8 eksperimen utama & studi ablasi** telah selesai dilatih di Google Co
 
 ---
 
+## Perbandingan Kualitatif Semua Model (`Hero Comparison 2×5`)
+
+![All-8 Models Qualitative Hero Comparison on TestData Patch #636](assets/comparisons/hero_all8_test_636_best.png)
+
+*Seluruh 7 gambar perbandingan resolusi tinggi (4 grid `2×5` lintas kasus + 3 grid 1-baris per kelompok riset) tersimpan di [`assets/comparisons/`](assets/comparisons/) dan dapat dihasilkan ulang lewat `src/generate_hero_comparisons.py`.*
+
+### Kerangka Perbandingan 4-Tingkat (Laporan & Presentasi)
+
+| Tingkat | Kelompok Eksperimen | Tujuan Ilmiah | File Figur |
+|---|---|---|---|
+| **1. Arsitektur (`14 ch`)** | `E1` vs `E2` vs `E3` vs `E4` | Scratch CNN vs Residual CNN vs ImageNet ViT vs SSL4EO Geospatial | `hero_group_arch_14ch_test636.png` |
+| **2. Fitur Spektral (`14` vs `17 ch`)** | `E2` vs `E5` dan `E3` vs `E6` | Dampak penambahan `NDVI`, `NDWI`, `BSI` pada CNN vs Transformer | `hero_group_spectral_17ch_test636.png` |
+| **3. Studi Ablasi** | `E2` vs `A1` vs `A2` | Bukti kontribusi topografi (`DEM + Slope`) dan *Batch Dice Loss* | `hero_group_ablation_test636.png` |
+| **4. Multi-Kasus `All-8 (2×5)`** | Semua 8 model pada 4 patch nyata | Evaluasi jujur: *Clear Scar* (`#636`), *Large* (`#165`), *Moderate* (`#3`), *Hard Failure* (`#788`) | `hero_all8_*.png` |
+
+---
+
 ## Fitur & Arsitektur Utama
 
 1. **4 Keluarga Model Segmentasi (`src/models/`):**
@@ -46,8 +63,12 @@ Seluruh **8 eksperimen utama & studi ablasi** telah selesai dilatih di Google Co
    - **TTA** (`d4_4x` / `d4_8x`), *Validation-Locked Threshold Tuning*, dan **Morphological Small-Noise Filter** (`remove_small_components`).
    - **Soft-Voting Multi-Model Ensemble (`src/ensemble.py`):** menggabungkan probabilitas model lintas konfigurasi kanal (`E3` 14ch + `E6` 17ch + `E5` 17ch) tanpa training ulang.
    - **Pixel-Level & Patch-Level Confusion Matrix (300 DPI)**, **Macro F1**, **Pixel Accuracy**, **Paired Wilcoxon Signed-Rank Test**, **Best-Case vs Failure-Case Analysis**, dan **Multi-Model Qualitative Hero Figure**.
-5. **Aplikasi Web Streamlit Anti-Slop (`app/streamlit_app.py`):**
-   - Desain editorial *obsidian & warm cream* (`antislop-ui`), tata letak asimetris (*5-mode Inspection View* + *Diagnostic Rail*), kartu interpretasi bahasa manusia, tombol unduh laporan PNG 5-panel 1-klik, proteksi RAM (`max_entries=2` + `gc.collect()`), auto-sync bobot dari Hugging Face Hub (default otomatis memilih juara #1 **`e3_smp_segformer_mitb2`**), **6 patch asli Landslide4Sense** (`3 ValidData + 3 TestData`), perbandingan 2 model berdampingan, tabel benchmark 8 model, uji Wilcoxon, & *Confusion Matrix* interaktif.
+5. **Aplikasi Web Streamlit (`app/streamlit_app.py`):**
+   - Desain editorial *obsidian & warm cream*, **khusus 8 model resmi hasil training** (tanpa menu upload `.pt` dan tanpa model dummy acak), auto-sync bobot dari Hugging Face Hub (default otomatis memilih juara #1 **`E3: SegFormer MiT-B2 (14ch, TL)`** dengan threshold optimal `t*` otomatis per model).
+   - **Tab 1 (`Segmentation & Diagnostics`):** *5-mode Inspection View* + *Diagnostic Rail*, **6 patch asli Landslide4Sense** (`3 ValidData + 3 TestData`) atau upload `.h5`, kartu interpretasi, dan unduh laporan PNG 5-panel 1-klik.
+   - **Tab 2 (`Hero Model Comparison`):** 3 mode perbandingan terintegrasi: **`All 8 Models (2x5 Hero)`** (instan tanpa beban RAM + opsi *live sequential*), **`Research Groups`** (*Architecture*, *Spectral 17ch*, *Ablation*), dan **`Head-to-Head (2 Models)`** dengan metrik delta (`Δ F1`, `Δ IoU`, `Δ FP`, `Δ FN`).
+   - **Tab 3 (`Benchmark & Significance`):** *highlight strip* 4 kartu, tabel lengkap 8 model, grafik *F1 & IoU Ranking* + *Accuracy vs Speed (ms)*, *Confusion Matrix* (*Pixel-Level* & *Patch-Level*), serta tabel **Paired Wilcoxon** terverifikasi (`N = 536` patch positif).
+   - **Tab 4 (`Methodology & References`):** kerangka perbandingan 4-tingkat, tautan bobot pretrained, konfigurasi training, dan spesifikasi 17 kanal satelit.
 
 ---
 
@@ -58,7 +79,9 @@ Landslide4u/
 ├── .streamlit/
 │   └── config.toml                            # Tema editorial obsidian & warm cream
 ├── app/
-│   └── streamlit_app.py                       # Web App interaktif (lokal & Streamlit Cloud)
+│   └── streamlit_app.py                       # Web App interaktif (8 model resmi + Hero Comparison)
+├── assets/
+│   └── comparisons/                           # 7 figur PNG Hero Comparison (2×5 & per grup riset) + JSON
 ├── configs/
 │   ├── e1_unet.yaml                           # U-Net (14 ch, 80 epochs)
 │   ├── e2_resunet.yaml                        # ResU-Net (14 ch, 80 epochs)
@@ -86,6 +109,7 @@ Landslide4u/
 │   ├── train.py                               # Trainer (AMP, Warmup, Auto-Resume, Atomic Save)
 │   ├── evaluate.py                            # Evaluator (TTA, Tuning, Latency, Per-Patch CSV)
 │   ├── ensemble.py                            # Soft-Voting Multi-Model Ensemble (mixed channels)
+│   ├── generate_hero_comparisons.py           # Generator 7 figur Hero Comparison semua 8 model
 │   └── run_experiments.py                     # Multi-model benchmark runner + Wilcoxon test
 ├── tests/
 │   └── sanity_check.py                        # 7 rangkaian uji verifikasi lengkap
@@ -116,13 +140,18 @@ py -3.10 tests/sanity_check.py
      --tta d4_4x
    ```
 
-### 3. Menjalankan Web App Streamlit Lokal
+### 3. Generate Ulang 7 Figur Hero Comparison (`All-8` & Per Kelompok Riset)
+```bash
+py -3.10 src/generate_hero_comparisons.py --weights-dir weights --output-dir assets/comparisons --tta d4_4x --min-pixels 4 --dpi 200
+```
+
+### 4. Menjalankan Web App Streamlit Lokal
 ```bash
 py -3.10 -m streamlit run app/streamlit_app.py
 ```
 Bobot model terlatih otomatis diunduh 1 kali dari Hugging Face Model Hub (`ahmaddidan/landslide4u-models`) ke folder lokal `weights/`.
 
-### 4. Deploy Gratis ke Streamlit Community Cloud
+### 5. Deploy Gratis ke Streamlit Community Cloud
 1. Buka **[share.streamlit.io](https://share.streamlit.io)** → **Create app** → Repository **`ahmaddidan/Landslide4u`**, Branch **`main`**, Main file **`app/streamlit_app.py`**.
 2. *(Opsional)* Atur `HF_MODEL_REPO = "ahmaddidan/landslide4u-models"` pada **Advanced settings → Secrets** (sudah menjadi default otomatis).
 3. Klik **Deploy** *(setelah update modul `src/`, klik **Manage app → ⋮ → Reboot app** agar cache modul termuat ulang bersih)*.

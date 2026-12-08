@@ -10,8 +10,6 @@ Supports:
 - Unified checkpoint loading (auto-reads model architecture, band_mode, and stats from checkpoint).
 """
 
-import os
-import json
 import numpy as np
 import torch
 import torch.nn as nn
@@ -139,25 +137,46 @@ def remove_small_components(binary_mask: np.ndarray, min_pixels: int = 4) -> np.
     Removes isolated connected foreground components smaller than `min_pixels`
     (8-connectivity) to eliminate isolated false-positive pixel noise.
     At Sentinel-2 10m resolution, 4 pixels = 400 m^2 (0.04 Ha).
+
+    Uses a zero-dependency flood fill over positive pixels to avoid loading
+    heavy `scipy.ndimage` / `_arpack` native libraries on low-RAM environments.
     """
-    if min_pixels <= 1:
-        return (binary_mask >= 0.5).astype(np.float32)
+    mask_bool = np.asarray(binary_mask >= 0.5, dtype=bool)
+    min_px = int(min_pixels)
+    if min_px <= 1:
+        return mask_bool.astype(np.float32)
 
-    from scipy.ndimage import label as cc_label
-
-    mask_bool = binary_mask >= 0.5
     if not mask_bool.any():
-        return np.zeros_like(binary_mask, dtype=np.float32)
+        return np.zeros(mask_bool.shape, dtype=np.float32)
 
-    structure = np.ones((3, 3), dtype=np.int32)
-    labeled, num_features = cc_label(mask_bool, structure=structure)
-    if num_features == 0:
-        return np.zeros_like(binary_mask, dtype=np.float32)
+    h, w = mask_bool.shape
+    visited = np.zeros((h, w), dtype=bool)
+    keep = np.zeros((h, w), dtype=np.float32)
+    ys, xs = np.nonzero(mask_bool)
 
-    counts = np.bincount(labeled.ravel())
-    keep = counts >= int(min_pixels)
-    keep[0] = False  # Always keep background as 0
-    return keep[labeled].astype(np.float32)
+    for sy, sx in zip(ys.tolist(), xs.tolist()):
+        if visited[sy, sx]:
+            continue
+        stack = [(sy, sx)]
+        visited[sy, sx] = True
+        comp = []
+        while stack:
+            cy, cx = stack.pop()
+            comp.append((cy, cx))
+            y0 = cy - 1 if cy > 0 else 0
+            y1 = cy + 1 if cy + 1 < h else h - 1
+            x0 = cx - 1 if cx > 0 else 0
+            x1 = cx + 1 if cx + 1 < w else w - 1
+            for ny in range(y0, y1 + 1):
+                for nx in range(x0, x1 + 1):
+                    if mask_bool[ny, nx] and not visited[ny, nx]:
+                        visited[ny, nx] = True
+                        stack.append((ny, nx))
+        if len(comp) >= min_px:
+            for cy, cx in comp:
+                keep[cy, cx] = 1.0
+
+    return keep
 
 
 def predict_single_patch(

@@ -1,0 +1,378 @@
+{
+  "test_636_best": {
+    "title": "TestData Patch #636 (Clear Scar, 6.14 Ha)",
+    "image_file": "hero_all8_test_636_best.png",
+    "models": {
+      "e1_unet": {
+        "f1": 0.9415,
+        "macro_f1": 0.9697,
+        "iou": 0.8894,
+        "precision": 0.9982,
+        "recall": 0.8909,
+        "accuracy_pct": 99.58,
+        "pred_area_ha": 5.48,
+        "gt_area_ha": 6.14,
+        "threshold": 0.6
+      },
+      "e2_resunet": {
+        "f1": 0.9251,
+        "macro_f1": 0.9612,
+        "iou": 0.8606,
+        "precision": 0.9944,
+        "recall": 0.8648,
+        "accuracy_pct": 99.48,
+        "pred_area_ha": 5.34,
+        "gt_area_ha": 6.14,
+        "threshold": 0.85
+      },
+      "e3_smp_segformer_mitb2": {
+        "f1": 0.9256,
+        "macro_f1": 0.9615,
+        "iou": 0.8616,
+        "precision": 1.0,
+        "recall": 0.8616,
+        "accuracy_pct": 99.48,
+        "pred_area_ha": 5.29,
+        "gt_area_ha": 6.14,
+        "threshold": 0.7
+      },
+      "e4_torchgeo_ssl4eo_unet": {
+        "f1": 0.9008,
+        "macro_f1": 0.9485,
+        "iou": 0.8194,
+        "precision": 0.9231,
+        "recall": 0.8795,
+        "accuracy_pct": 99.27,
+        "pred_area_ha": 5.85,
+        "gt_area_ha": 6.14,
+        "threshold": 0.3
+      },
+      "e5_resunet_spectral17": {
+        "f1": 0.9353,
+        "macro_f1": 0.9665,
+        "iou": 0.8784,
+        "precision": 0.9945,
+        "recall": 0.8827,
+        "accuracy_pct": 99.54,
+        "pred_area_ha": 5.45,
+        "gt_area_ha": 6.14,
+        "threshold": 0.75
+      },
+      "e6_smp_segformer_mitb2_spectral17": {
+        "f1": 0.9294,
+        "macro_f1": 0.9634,
+        "iou": 0.8681,
+        "precision": 0.9601,
+        "recall": 0.9007,
+        "accuracy_pct": 99.49,
+        "pred_area_ha": 5.76,
+        "gt_area_ha": 6.14,
+        "threshold": 0.65
+      },
+      "a1_resunet_12ch": {
+        "f1": 0.9526,
+        "macro_f1": 0.9754,
+        "iou": 0.9095,
+        "precision": 0.9912,
+        "recall": 0.9169,
+        "accuracy_pct": 99.66,
+        "pred_area_ha": 5.68,
+        "gt_area_ha": 6.14,
+        "threshold": 0.3
+      },
+      "a2_resunet_bce": {
+        "f1": 0.9231,
+        "macro_f1": 0.9601,
+        "iou": 0.8571,
+        "precision": 0.9962,
+        "recall": 0.8599,
+        "accuracy_pct": 99.46,
+        "pred_area_ha": 5.3,
+        "gt_area_ha": 6.14,
+        "threshold": 0.5
+      }
+    }
+  },
+  "test_165_large": {
+    "title": "TestData Patch #165 (Large Event, 19.53 Ha)",
+    "image_file": "hero_all8_test_165_large.png",
+    "models": {
+      "e1_unet": {
+        "f1": 0.9267,
+        "macro_f1": 0.9583,
+        "iou": 0.8634,
+        "precision": 0.9093,
+        "recall": 0.9447,
+        "accuracy_pct": 98.22,
+        "pred_area_ha": 20.29,
+        "gt_area_ha": 19.53,
+        "threshold": 0.6
+      },
+      "e2_resunet": {
+        "f1": 0.9212,
+        "macro_f1": 0.9551,
+        "iou": 0.854,
+        "precision": 0.8975,
+        "recall": 0.9462,
+        "accuracy_pct": 98.07,
+        "pred_area_ha": 20.59,
+        "gt_area_ha": 19.53,
+        "threshold": 0.85
+      },
+      "e3_smp_segformer_mitb2": {
+        "f1": 0.9255,
+        "macro_f1": 0.9575,
+        "iou": 0.8613,
+        "precision": 0.9015,
+        "recall": 0.9508,
+        "accuracy_pct": 98.18,
+        "pred_area_ha": 20.6,
+        "gt_area_ha": 19.53,
+        "threshold": 0.7
+      },
+      "e4_torchgeo_ssl4eo_unet": {
+        "f1": 0.9401,
+        "macro_f1": 0.966,
+        "iou": 0.887,
+        "precision": 0.936,
+        "recall": 0.9442,
+        "accuracy_pct": 98.57,
+        "pred_area_ha": 19.7,
+        "gt_area_ha": 19.53,
+        "threshold": 0.3
+      },
+      "e5_resunet_spectral17": {
+        "f1": 0.9245,
+        "macro_f1": 0.957,
+        "iou": 0.8597,
+        "precision": 0.9057,
+        "recall": 0.9442,
+        "accuracy_pct": 98.16,
+        "pred_area_ha": 20.36,
+        "gt_area_ha": 19.53,
+        "threshold": 0.75
+      },
+      "e6_smp_segformer_mitb2_spectral17": {
+        "f1": 0.9085,
+        "macro_f1": 0.9477,
+        "iou": 0.8323,
+        "precision": 0.8701,
+        "recall": 0.9503,
+        "accuracy_pct": 97.72,
+        "pred_area_ha": 21.33,
+        "gt_area_ha": 19.53,
+        "threshold": 0.65
+      },
+      "a1_resunet_12ch": {
+        "f1": 0.922,
+        "macro_f1": 0.9555,
+        "iou": 0.8552,
+        "precision": 0.8903,
+        "recall": 0.956,
+        "accuracy_pct": 98.07,
+        "pred_area_ha": 20.97,
+        "gt_area_ha": 19.53,
+        "threshold": 0.3
+      },
+      "a2_resunet_bce": {
+        "f1": 0.9294,
+        "macro_f1": 0.9598,
+        "iou": 0.868,
+        "precision": 0.916,
+        "recall": 0.9432,
+        "accuracy_pct": 98.29,
+        "pred_area_ha": 20.11,
+        "gt_area_ha": 19.53,
+        "threshold": 0.5
+      }
+    }
+  },
+  "valid_3_moderate": {
+    "title": "ValidData Patch #3 (Moderate Case, 9.17 Ha)",
+    "image_file": "hero_all8_valid_3_moderate.png",
+    "models": {
+      "e1_unet": {
+        "f1": 0.2002,
+        "macro_f1": 0.5873,
+        "iou": 0.1112,
+        "precision": 1.0,
+        "recall": 0.1112,
+        "accuracy_pct": 95.03,
+        "pred_area_ha": 1.02,
+        "gt_area_ha": 9.17,
+        "threshold": 0.6
+      },
+      "e2_resunet": {
+        "f1": 0.5497,
+        "macro_f1": 0.7646,
+        "iou": 0.379,
+        "precision": 0.7769,
+        "recall": 0.4253,
+        "accuracy_pct": 96.1,
+        "pred_area_ha": 5.02,
+        "gt_area_ha": 9.17,
+        "threshold": 0.85
+      },
+      "e3_smp_segformer_mitb2": {
+        "f1": 0.5041,
+        "macro_f1": 0.7416,
+        "iou": 0.337,
+        "precision": 0.8131,
+        "recall": 0.3653,
+        "accuracy_pct": 95.98,
+        "pred_area_ha": 4.12,
+        "gt_area_ha": 9.17,
+        "threshold": 0.7
+      },
+      "e4_torchgeo_ssl4eo_unet": {
+        "f1": 0.6239,
+        "macro_f1": 0.8028,
+        "iou": 0.4534,
+        "precision": 0.7794,
+        "recall": 0.5202,
+        "accuracy_pct": 96.49,
+        "pred_area_ha": 6.12,
+        "gt_area_ha": 9.17,
+        "threshold": 0.3
+      },
+      "e5_resunet_spectral17": {
+        "f1": 0.4582,
+        "macro_f1": 0.7184,
+        "iou": 0.2972,
+        "precision": 0.8716,
+        "recall": 0.3108,
+        "accuracy_pct": 95.89,
+        "pred_area_ha": 3.27,
+        "gt_area_ha": 9.17,
+        "threshold": 0.75
+      },
+      "e6_smp_segformer_mitb2_spectral17": {
+        "f1": 0.5257,
+        "macro_f1": 0.7524,
+        "iou": 0.3566,
+        "precision": 0.7823,
+        "recall": 0.3959,
+        "accuracy_pct": 96.0,
+        "pred_area_ha": 4.64,
+        "gt_area_ha": 9.17,
+        "threshold": 0.65
+      },
+      "a1_resunet_12ch": {
+        "f1": 0.6256,
+        "macro_f1": 0.8034,
+        "iou": 0.4552,
+        "precision": 0.7481,
+        "recall": 0.5376,
+        "accuracy_pct": 96.4,
+        "pred_area_ha": 6.59,
+        "gt_area_ha": 9.17,
+        "threshold": 0.3
+      },
+      "a2_resunet_bce": {
+        "f1": 0.6024,
+        "macro_f1": 0.7915,
+        "iou": 0.431,
+        "precision": 0.7562,
+        "recall": 0.5005,
+        "accuracy_pct": 96.3,
+        "pred_area_ha": 6.07,
+        "gt_area_ha": 9.17,
+        "threshold": 0.5
+      }
+    }
+  },
+  "test_788_hard": {
+    "title": "TestData Patch #788 (Hard Failure Case, 1.37 Ha)",
+    "image_file": "hero_all8_test_788_hard.png",
+    "models": {
+      "e1_unet": {
+        "f1": 0.0,
+        "macro_f1": 0.4979,
+        "iou": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "accuracy_pct": 99.16,
+        "pred_area_ha": 0.0,
+        "gt_area_ha": 1.37,
+        "threshold": 0.6
+      },
+      "e2_resunet": {
+        "f1": 0.0567,
+        "macro_f1": 0.5263,
+        "iou": 0.0292,
+        "precision": 1.0,
+        "recall": 0.0292,
+        "accuracy_pct": 99.19,
+        "pred_area_ha": 0.04,
+        "gt_area_ha": 1.37,
+        "threshold": 0.85
+      },
+      "e3_smp_segformer_mitb2": {
+        "f1": 0.0,
+        "macro_f1": 0.4979,
+        "iou": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "accuracy_pct": 99.16,
+        "pred_area_ha": 0.0,
+        "gt_area_ha": 1.37,
+        "threshold": 0.7
+      },
+      "e4_torchgeo_ssl4eo_unet": {
+        "f1": 0.2976,
+        "macro_f1": 0.647,
+        "iou": 0.1748,
+        "precision": 0.8065,
+        "recall": 0.1825,
+        "accuracy_pct": 99.28,
+        "pred_area_ha": 0.31,
+        "gt_area_ha": 1.37,
+        "threshold": 0.3
+      },
+      "e5_resunet_spectral17": {
+        "f1": 0.1611,
+        "macro_f1": 0.5786,
+        "iou": 0.0876,
+        "precision": 1.0,
+        "recall": 0.0876,
+        "accuracy_pct": 99.24,
+        "pred_area_ha": 0.12,
+        "gt_area_ha": 1.37,
+        "threshold": 0.75
+      },
+      "e6_smp_segformer_mitb2_spectral17": {
+        "f1": 0.0,
+        "macro_f1": 0.4979,
+        "iou": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "accuracy_pct": 99.16,
+        "pred_area_ha": 0.0,
+        "gt_area_ha": 1.37,
+        "threshold": 0.65
+      },
+      "a1_resunet_12ch": {
+        "f1": 0.1733,
+        "macro_f1": 0.5848,
+        "iou": 0.0949,
+        "precision": 1.0,
+        "recall": 0.0949,
+        "accuracy_pct": 99.24,
+        "pred_area_ha": 0.13,
+        "gt_area_ha": 1.37,
+        "threshold": 0.3
+      },
+      "a2_resunet_bce": {
+        "f1": 0.0,
+        "macro_f1": 0.4979,
+        "iou": 0.0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "accuracy_pct": 99.16,
+        "pred_area_ha": 0.0,
+        "gt_area_ha": 1.37,
+        "threshold": 0.5
+      }
+    }
+  }
+}
