@@ -223,14 +223,20 @@ def find_optimal_threshold(
         precision = tp / (tp + fp + eps)
         recall = tp / (tp + fn + eps)
         f1 = (2.0 * precision * recall) / (precision + recall + eps)
+        f1_bg = (2.0 * tn) / (2.0 * tn + fp + fn + eps)
+        macro_f1 = 0.5 * (f1 + f1_bg)
         iou = tp / (tp + fp + fn + eps)
+        accuracy = (tp + tn) / (tp + fp + fn + tn + eps)
 
         row = {
             "threshold": float(thr),
             "precision": precision,
             "recall": recall,
             "f1": f1,
+            "f1_bg": f1_bg,
+            "macro_f1": macro_f1,
             "iou": iou,
+            "accuracy": accuracy,
             "tp": int(tp),
             "fp": int(fp),
             "fn": int(fn),

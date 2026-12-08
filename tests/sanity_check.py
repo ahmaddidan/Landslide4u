@@ -233,7 +233,7 @@ def test_5_lr_warmup_losses_and_threshold_tuning():
     gt[:, :, 40:60, 40:60] = 1.0
     probs = np.where(gt == 1.0, 0.80, 0.20).astype(np.float32)
     best_t, best_row, sweep = find_optimal_threshold([probs], [gt])
-    assert best_row["f1"] > 0.99 and len(sweep) > 5
+    assert best_row["f1"] > 0.99 and "macro_f1" in best_row and "accuracy" in best_row and len(sweep) > 5
     print(f"  [PASS] Threshold tuning found t*={best_t:.2f} with F1={best_row['f1']:.4f}")
 
 

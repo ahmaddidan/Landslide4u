@@ -364,6 +364,7 @@ def evaluate_checkpoint(
     if tune_threshold:
         optimal_threshold, val_metrics_tuned, sweep_rows = find_optimal_threshold(val_probs_tta, val_targs)
         pd.DataFrame(sweep_rows).to_csv(os.path.join(analysis_dir, "threshold_sweep_valid.csv"), index=False)
+        val_metrics_tuned = compute_metrics_from_arrays(val_probs_tta, val_targs, threshold=optimal_threshold)
         if export_plots:
             fig_t = plot_threshold_sensitivity(
                 sweep_rows=sweep_rows,
