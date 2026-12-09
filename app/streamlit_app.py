@@ -92,33 +92,36 @@ st.markdown(
         section[data-testid="stSidebar"] {
             background-color: var(--ls-surface);
             border-right: 1px solid var(--ls-border);
+            min-width: 300px !important;
+            max-width: 320px !important;
         }
         section[data-testid="stSidebar"] .block-container {
-            padding-top: 1.15rem;
+            padding-top: 0.9rem;
+            padding-bottom: 1.5rem;
         }
         .ls-side-brand {
             font-family: var(--ls-font-sans);
-            font-size: 17px;
+            font-size: 16.5px;
             font-weight: 800;
             letter-spacing: -0.03em;
             color: var(--ls-ink);
-            margin-bottom: 2px;
+            margin-bottom: 1px;
         }
         .ls-side-note {
-            font-size: 12px;
+            font-size: 11.5px;
             color: var(--ls-ink-soft);
-            line-height: 1.45;
-            margin-bottom: 10px;
+            line-height: 1.4;
+            margin-bottom: 8px;
         }
         .ls-side-group {
             font-family: var(--ls-font-mono);
-            font-size: 10.5px;
+            font-size: 10px;
             font-weight: 600;
             letter-spacing: 0.06em;
             text-transform: uppercase;
             color: var(--ls-ink-muted);
-            margin: 14px 0 6px 0;
-            padding-bottom: 5px;
+            margin: 11px 0 5px 0;
+            padding-bottom: 4px;
             border-bottom: 1px solid var(--ls-border);
         }
         .ls-side-spec {
@@ -128,14 +131,27 @@ st.markdown(
             padding: 9px 11px;
             margin-top: 6px;
             font-family: var(--ls-font-mono);
-            font-size: 11px;
+            font-size: 10.6px;
             color: var(--ls-ink);
-            line-height: 1.55;
+            line-height: 1.52;
             font-variant-numeric: tabular-nums;
         }
         .ls-side-spec strong {
             color: var(--ls-ink-muted);
-            font-weight: 500;
+            font-weight: 600;
+        }
+        .ls-spec-divider {
+            border: 0;
+            border-top: 1px dashed var(--ls-border-strong);
+            margin: 6px 0;
+        }
+        .ls-spec-kicker {
+            font-size: 9.5px;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: var(--ls-accent);
+            font-weight: 600;
+            margin-bottom: 2px;
         }
 
         /* Editorial Obsidian Hero Masthead */
@@ -289,9 +305,9 @@ st.markdown(
         .ls-stat-item {
             display: flex;
             justify-content: space-between;
-            align-items: baseline;
-            flex-wrap: wrap;
-            gap: 3px 10px;
+            align-items: center;
+            flex-wrap: nowrap;
+            gap: 8px;
             padding: 7px 10px;
             background-color: var(--ls-surface-tint);
             border: 1px solid var(--ls-border);
@@ -300,13 +316,17 @@ st.markdown(
         .ls-stat-item .k {
             color: var(--ls-ink-soft);
             font-weight: 500;
+            font-size: 12px;
+            white-space: nowrap;
         }
         .ls-stat-item .v {
             font-family: var(--ls-font-mono);
+            font-size: 11.8px;
             font-weight: 600;
             color: var(--ls-ink);
             font-variant-numeric: tabular-nums;
             text-align: right;
+            white-space: nowrap;
             margin-left: auto;
         }
 
@@ -318,10 +338,22 @@ st.markdown(
             margin-bottom: 14px;
         }
         .ls-hl-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
             background-color: var(--ls-surface);
             border: 1px solid var(--ls-border);
             border-radius: 14px;
             padding: 14px 16px;
+        }
+        .ls-hl-card .ls-metric-label {
+            min-height: 30px;
+            display: flex;
+            align-items: flex-start;
+        }
+        .ls-hl-card .ls-metric-sub {
+            margin-top: auto;
+            padding-top: 6px;
         }
         .ls-hl-card.primary {
             background-color: var(--ls-obsidian);
@@ -443,188 +475,455 @@ st.markdown(
 
 DEFAULT_HF_MODEL_REPO = "ahmaddidan/landslide4u-models"
 
-# Official verified TestData (800 patches, Seed 42, TTA d4_4x) catalog of the 8 trained models
-# Ordered strictly by verified TestData F1-Score so the #1 champion (E3) loads first.
+# Official verified TestData (800 patches, 3 seeds: 42/123/2024, TTA d4_8x) catalog of all 9 trained models.
+# Synchronized with Google Drive `benchmark_runs_raw.csv`, `evaluation_report.json`, and `ensemble_report.json`.
+# Ordered strictly by 3-seed Mean TestData F1-Score so the #1 champion (E3) loads first.
 VERIFIED_BENCHMARK_RECORDS = [
     {
         "Experiment": "e3_smp_segformer_mitb2",
         "Code": "E3",
-        "Label": "E3: SegFormer MiT-B2 (14ch, TL) [Best]",
-        "GridLabel": "E3: SegFormer MiT-B2\n(all14, TL)",
+        "BestSeed": 42,
+        "Label": "E3: SegFormer 14ch [Best]",
+        "GridLabel": "E3: SegFormer MiT-B2\n(all14, s42)",
         "Model": "SMP SegFormer MiT-B2",
         "Type": "Transfer Learning",
         "Band Mode": "all14 (14ch)",
+        "Arch": "SegFormer + MiT-B2 (ViT, 16 blks)",
+        "Encoder": "[64, 128, 320, 512] | depths [3,4,6,3]",
+        "Bottleneck": "512 ch (4x4, stride 32)",
+        "Decoder": "All-MLP Fuse 256 -> Up4x Bilinear",
+        "Pretrain": "ImageNet-1K (SMP stem adapt)",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "60 ep x 3 seeds | LR 4e-4 (0.25x enc)",
+        "ExactParams": 24756865,
+        "SizeMB": 94.56,
         "Params (M)": 24.76,
-        "Latency (ms)": 36.23,
+        "MeanF1": 0.6637,
+        "StdF1": 0.0208,
+        "MeanMacroF1": 0.8286,
+        "MeanAcc": 98.72,
+        "MeanIoU": 0.4970,
+        "StdIoU": 0.0235,
+        "MeanPrec": 0.6597,
+        "MeanRec": 0.6691,
+        "MeanPatchF1": 0.8714,
+        "MeanLat": 28.03,
+        "Latency (ms)": 27.21,
         "Threshold": 0.70,
-        "Val F1": 0.6974,
-        "Test F1": 0.6865,
-        "Test IoU": 0.5227,
-        "Precision": 0.6536,
-        "Recall": 0.7229,
-        "TN": 12764848,
-        "FP": 94821,
-        "FN": 68585,
-        "TP": 178946,
+        "Val F1": 0.6993,
+        "Test F1": 0.6877,
+        "Morph F1": 0.6878,
+        "Test IoU": 0.5240,
+        "Precision": 0.6570,
+        "Recall": 0.7214,
+        "TN": 12766440,
+        "FP": 93229,
+        "FN": 68962,
+        "TP": 178569,
+        "PatchDetF1": 0.8767,
+        "PatchCM": {"n": 800, "tp": 473, "fp": 70, "fn": 63, "tn": 194, "f1": 0.8767, "acc": 83.37, "tta": "d4_8x", "seed": 42},
     },
     {
         "Experiment": "e6_smp_segformer_mitb2_spectral17",
         "Code": "E6",
-        "Label": "E6: SegFormer MiT-B2 (17ch, TL)",
-        "GridLabel": "E6: SegFormer MiT-B2\n(spectral17, TL)",
+        "BestSeed": 42,
+        "Label": "E6: SegFormer 17ch (TL)",
+        "GridLabel": "E6: SegFormer MiT-B2\n(spectral17, s42)",
         "Model": "SMP SegFormer MiT-B2 + Spectral17",
         "Type": "Transfer Learning",
         "Band Mode": "spectral17 (17ch)",
+        "Arch": "SegFormer + MiT-B2 (ViT, 16 blks)",
+        "Encoder": "[64, 128, 320, 512] | depths [3,4,6,3]",
+        "Bottleneck": "512 ch (4x4, stride 32)",
+        "Decoder": "All-MLP Fuse 256 -> Up4x Bilinear",
+        "Pretrain": "ImageNet-1K + NDVI/NDWI/BSI",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "60 ep x 3 seeds | LR 4e-4 (0.25x enc)",
+        "ExactParams": 24766273,
+        "SizeMB": 94.60,
         "Params (M)": 24.77,
-        "Latency (ms)": 31.15,
+        "MeanF1": 0.6554,
+        "StdF1": 0.0155,
+        "MeanMacroF1": 0.8244,
+        "MeanAcc": 98.72,
+        "MeanIoU": 0.4876,
+        "StdIoU": 0.0171,
+        "MeanPrec": 0.6645,
+        "MeanRec": 0.6470,
+        "MeanPatchF1": 0.8807,
+        "MeanLat": 30.90,
+        "Latency (ms)": 28.59,
         "Threshold": 0.65,
-        "Val F1": 0.6723,
-        "Test F1": 0.6657,
-        "Test IoU": 0.4989,
-        "Precision": 0.6572,
-        "Recall": 0.6744,
-        "TN": 12772592,
-        "FP": 87077,
-        "FN": 80607,
-        "TP": 166924,
-    },
-    {
-        "Experiment": "e5_resunet_spectral17",
-        "Code": "E5",
-        "Label": "E5: ResU-Net (17ch, Scratch)",
-        "GridLabel": "E5: ResU-Net\n(spectral17, scratch)",
-        "Model": "ResU-Net + Spectral Indices",
-        "Type": "From Scratch",
-        "Band Mode": "spectral17 (17ch)",
-        "Params (M)": 8.12,
-        "Latency (ms)": 6.11,
-        "Threshold": 0.75,
-        "Val F1": 0.6825,
-        "Test F1": 0.6559,
-        "Test IoU": 0.4880,
-        "Precision": 0.6859,
-        "Recall": 0.6285,
-        "TN": 12788416,
-        "FP": 71253,
-        "FN": 91964,
-        "TP": 155567,
+        "Val F1": 0.6737,
+        "Test F1": 0.6682,
+        "Morph F1": 0.6683,
+        "Test IoU": 0.5017,
+        "Precision": 0.6618,
+        "Recall": 0.6746,
+        "TN": 12774338,
+        "FP": 85331,
+        "FN": 80536,
+        "TP": 166995,
+        "PatchDetF1": 0.8793,
+        "PatchCM": {"n": 800, "tp": 470, "fp": 63, "fn": 66, "tn": 201, "f1": 0.8793, "acc": 83.87, "tta": "d4_8x", "seed": 42},
     },
     {
         "Experiment": "e2_resunet",
         "Code": "E2",
+        "BestSeed": 2024,
         "Label": "E2: ResU-Net (14ch, Scratch)",
-        "GridLabel": "E2: ResU-Net\n(all14, scratch)",
+        "GridLabel": "E2: ResU-Net\n(all14, s2024)",
         "Model": "ResU-Net (Scratch)",
         "Type": "From Scratch",
         "Band Mode": "all14 (14ch)",
+        "Arch": "4-Level ResU-Net (ResBlock 3x3+1x1)",
+        "Encoder": "[32, 64, 128, 256] | MaxPool 2x2",
+        "Bottleneck": "512 ch (8x8) | Dropout2d 0.1",
+        "Decoder": "[256, 128, 64, 32] | ConvT2d + Skip",
+        "Pretrain": "None (From Scratch)",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "80 ep x 3 seeds | AdamW 5e-4",
+        "ExactParams": 8117761,
+        "SizeMB": 31.06,
         "Params (M)": 8.12,
-        "Latency (ms)": 7.45,
+        "MeanF1": 0.6522,
+        "StdF1": 0.0160,
+        "MeanMacroF1": 0.8226,
+        "MeanAcc": 98.62,
+        "MeanIoU": 0.4841,
+        "StdIoU": 0.0176,
+        "MeanPrec": 0.6216,
+        "MeanRec": 0.6872,
+        "MeanPatchF1": 0.8837,
+        "MeanLat": 6.92,
+        "Latency (ms)": 6.40,
         "Threshold": 0.85,
-        "Val F1": 0.7060,
-        "Test F1": 0.6538,
-        "Test IoU": 0.4857,
-        "Precision": 0.6002,
-        "Recall": 0.7179,
-        "TN": 12741325,
-        "FP": 118344,
-        "FN": 69836,
-        "TP": 177695,
+        "Val F1": 0.6738,
+        "Test F1": 0.6672,
+        "Morph F1": 0.6678,
+        "Test IoU": 0.5006,
+        "Precision": 0.6416,
+        "Recall": 0.6950,
+        "TN": 12763573,
+        "FP": 96096,
+        "FN": 75500,
+        "TP": 172031,
+        "PatchDetF1": 0.8869,
+        "PatchCM": {"n": 800, "tp": 498, "fp": 89, "fn": 38, "tn": 175, "f1": 0.8869, "acc": 84.12, "tta": "d4_8x", "seed": 2024},
     },
     {
         "Experiment": "a2_resunet_bce",
         "Code": "A2",
-        "Label": "A2: ResU-Net BCE-only (14ch, Ablation)",
-        "GridLabel": "A2: ResU-Net\n(all14, BCE-only)",
+        "BestSeed": 2024,
+        "Label": "A2: ResU-Net BCE-only (14ch)",
+        "GridLabel": "A2: ResU-Net\n(BCE-only, s2024)",
         "Model": "ResU-Net (Ablation: BCE-only)",
         "Type": "From Scratch",
         "Band Mode": "all14 (14ch)",
+        "Arch": "4-Level ResU-Net (ResBlock 3x3+1x1)",
+        "Encoder": "[32, 64, 128, 256] | MaxPool 2x2",
+        "Bottleneck": "512 ch (8x8) | Dropout2d 0.1",
+        "Decoder": "[256, 128, 64, 32] | ConvT2d + Skip",
+        "Pretrain": "None (Ablation: no Dice loss)",
+        "Loss": "BCE-only (dice_weight=0)",
+        "Schedule": "80 ep x 3 seeds | AdamW 5e-4",
+        "ExactParams": 8117761,
+        "SizeMB": 31.06,
         "Params (M)": 8.12,
-        "Latency (ms)": 6.11,
+        "MeanF1": 0.6508,
+        "StdF1": 0.0053,
+        "MeanMacroF1": 0.8221,
+        "MeanAcc": 98.71,
+        "MeanIoU": 0.4823,
+        "StdIoU": 0.0059,
+        "MeanPrec": 0.6651,
+        "MeanRec": 0.6373,
+        "MeanPatchF1": 0.8856,
+        "MeanLat": 7.22,
+        "Latency (ms)": 8.78,
+        "Threshold": 0.55,
+        "Val F1": 0.6825,
+        "Test F1": 0.6567,
+        "Morph F1": 0.6572,
+        "Test IoU": 0.4888,
+        "Precision": 0.6752,
+        "Recall": 0.6391,
+        "TN": 12783586,
+        "FP": 76083,
+        "FN": 89336,
+        "TP": 158195,
+        "PatchDetF1": 0.8916,
+        "PatchCM": {"n": 800, "tp": 510, "fp": 98, "fn": 26, "tn": 166, "f1": 0.8916, "acc": 84.50, "tta": "d4_8x", "seed": 2024},
+    },
+    {
+        "Experiment": "e7_torchgeo_ssl4eo_spectral17",
+        "Code": "E7",
+        "BestSeed": 42,
+        "Label": "E7: SSL4EO ResNet50 (17ch, TL)",
+        "GridLabel": "E7: TorchGeo SSL4EO\n(spectral17, s42)",
+        "Model": "TorchGeo SSL4EO-S12 + Spectral17",
+        "Type": "Transfer Learning",
+        "Band Mode": "spectral17 (17ch)",
+        "Arch": "ResNet-50 + 5-Stage U-Net Decoder",
+        "Encoder": "[64, 256, 512, 1024, 2048]",
+        "Bottleneck": "2048 ch (4x4) | Dropout2d 0.1",
+        "Decoder": "[256, 128, 64, 32, 32] | Bilinear+Skip",
+        "Pretrain": "SSL4EO-S12 S2 MoCo v2 + Spectral17",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "60 ep x 3 seeds | LR 4e-4 (0.20x enc)",
+        "ExactParams": 32576481,
+        "SizeMB": 124.61,
+        "Params (M)": 32.58,
+        "MeanF1": 0.6484,
+        "StdF1": 0.0100,
+        "MeanMacroF1": 0.8208,
+        "MeanAcc": 98.68,
+        "MeanIoU": 0.4797,
+        "StdIoU": 0.0110,
+        "MeanPrec": 0.6545,
+        "MeanRec": 0.6434,
+        "MeanPatchF1": 0.8916,
+        "MeanLat": 13.68,
+        "Latency (ms)": 12.39,
         "Threshold": 0.50,
-        "Val F1": 0.6743,
-        "Test F1": 0.6463,
-        "Test IoU": 0.4774,
-        "Precision": 0.6452,
-        "Recall": 0.6474,
-        "TN": 12771575,
-        "FP": 88094,
-        "FN": 87283,
-        "TP": 160248,
+        "Val F1": 0.6715,
+        "Test F1": 0.6598,
+        "Morph F1": 0.6604,
+        "Test IoU": 0.4924,
+        "Precision": 0.6405,
+        "Recall": 0.6804,
+        "TN": 12765129,
+        "FP": 94540,
+        "FN": 79107,
+        "TP": 168424,
+        "PatchDetF1": 0.8790,
+        "PatchCM": {"n": 800, "tp": 512, "fp": 117, "fn": 24, "tn": 147, "f1": 0.8790, "acc": 82.37, "tta": "d4_8x", "seed": 42},
+    },
+    {
+        "Experiment": "e5_resunet_spectral17",
+        "Code": "E5",
+        "BestSeed": 123,
+        "Label": "E5: ResU-Net (17ch, Scratch)",
+        "GridLabel": "E5: ResU-Net\n(spectral17, s123)",
+        "Model": "ResU-Net + Spectral Indices",
+        "Type": "From Scratch",
+        "Band Mode": "spectral17 (17ch)",
+        "Arch": "4-Level ResU-Net (ResBlock 3x3+1x1)",
+        "Encoder": "[32, 64, 128, 256] | MaxPool 2x2",
+        "Bottleneck": "512 ch (8x8) | Dropout2d 0.1",
+        "Decoder": "[256, 128, 64, 32] | ConvT2d + Skip",
+        "Pretrain": "None (Scratch + NDVI/NDWI/BSI)",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "80 ep x 3 seeds | AdamW 5e-4",
+        "ExactParams": 8118721,
+        "SizeMB": 31.06,
+        "Params (M)": 8.12,
+        "MeanF1": 0.6427,
+        "StdF1": 0.0247,
+        "MeanMacroF1": 0.8180,
+        "MeanAcc": 98.70,
+        "MeanIoU": 0.4738,
+        "StdIoU": 0.0266,
+        "MeanPrec": 0.6682,
+        "MeanRec": 0.6208,
+        "MeanPatchF1": 0.8918,
+        "MeanLat": 6.00,
+        "Latency (ms)": 6.24,
+        "Threshold": 0.70,
+        "Val F1": 0.6847,
+        "Test F1": 0.6611,
+        "Morph F1": 0.6612,
+        "Test IoU": 0.4938,
+        "Precision": 0.6534,
+        "Recall": 0.6690,
+        "TN": 12771808,
+        "FP": 87861,
+        "FN": 81930,
+        "TP": 165601,
+        "PatchDetF1": 0.8976,
+        "PatchCM": {"n": 800, "tp": 482, "fp": 56, "fn": 54, "tn": 208, "f1": 0.8976, "acc": 86.25, "tta": "d4_8x", "seed": 123},
     },
     {
         "Experiment": "e4_torchgeo_ssl4eo_unet",
         "Code": "E4",
-        "Label": "E4: TorchGeo SSL4EO ResNet50 (14ch, TL)",
-        "GridLabel": "E4: TorchGeo SSL4EO\n(all14, TL)",
+        "BestSeed": 2024,
+        "Label": "E4: SSL4EO ResNet50 (14ch, TL)",
+        "GridLabel": "E4: TorchGeo SSL4EO\n(all14, s2024)",
         "Model": "TorchGeo SSL4EO-S12 ResNet50-UNet",
         "Type": "Transfer Learning",
         "Band Mode": "all14 (14ch)",
+        "Arch": "ResNet-50 + 5-Stage U-Net Decoder",
+        "Encoder": "[64, 256, 512, 1024, 2048]",
+        "Bottleneck": "2048 ch (4x4) | Dropout2d 0.1",
+        "Decoder": "[256, 128, 64, 32, 32] | Bilinear+Skip",
+        "Pretrain": "SSL4EO-S12 S2 MoCo v2 (conv1 map)",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "60 ep x 3 seeds | LR 4e-4 (0.20x enc)",
+        "ExactParams": 32567073,
+        "SizeMB": 124.57,
         "Params (M)": 32.57,
-        "Latency (ms)": 11.72,
-        "Threshold": 0.30,
-        "Val F1": 0.6642,
-        "Test F1": 0.6322,
-        "Test IoU": 0.4622,
-        "Precision": 0.6369,
-        "Recall": 0.6276,
-        "TN": 12771104,
-        "FP": 88565,
-        "FN": 92174,
-        "TP": 155357,
-    },
-    {
-        "Experiment": "a1_resunet_12ch",
-        "Code": "A1",
-        "Label": "A1: ResU-Net No DEM/Slope (12ch, Ablation)",
-        "GridLabel": "A1: ResU-Net\n(12ch, no DEM/Slope)",
-        "Model": "ResU-Net (Ablation: No DEM/Slope)",
-        "Type": "From Scratch",
-        "Band Mode": "optical12 (12ch)",
-        "Params (M)": 8.12,
-        "Latency (ms)": 6.01,
-        "Threshold": 0.30,
-        "Val F1": 0.6445,
-        "Test F1": 0.6180,
-        "Test IoU": 0.4472,
-        "Precision": 0.6320,
-        "Recall": 0.6047,
-        "TN": 12772485,
-        "FP": 87184,
-        "FN": 97860,
-        "TP": 149671,
+        "MeanF1": 0.6336,
+        "StdF1": 0.0044,
+        "MeanMacroF1": 0.8134,
+        "MeanAcc": 98.64,
+        "MeanIoU": 0.4637,
+        "StdIoU": 0.0047,
+        "MeanPrec": 0.6452,
+        "MeanRec": 0.6226,
+        "MeanPatchF1": 0.8948,
+        "MeanLat": 14.32,
+        "Latency (ms)": 11.92,
+        "Threshold": 0.45,
+        "Val F1": 0.6845,
+        "Test F1": 0.6385,
+        "Morph F1": 0.6385,
+        "Test IoU": 0.4690,
+        "Precision": 0.6602,
+        "Recall": 0.6182,
+        "TN": 12780895,
+        "FP": 78774,
+        "FN": 94506,
+        "TP": 153025,
+        "PatchDetF1": 0.8927,
+        "PatchCM": {"n": 800, "tp": 499, "fp": 83, "fn": 37, "tn": 181, "f1": 0.8927, "acc": 85.00, "tta": "d4_8x", "seed": 2024},
     },
     {
         "Experiment": "e1_unet",
         "Code": "E1",
-        "Label": "E1: U-Net Baseline (14ch, Scratch)",
-        "GridLabel": "E1: U-Net\n(all14, scratch)",
+        "BestSeed": 123,
+        "Label": "E1: U-Net Baseline (14ch)",
+        "GridLabel": "E1: U-Net\n(all14, s123)",
         "Model": "U-Net (Baseline Scratch)",
         "Type": "From Scratch",
         "Band Mode": "all14 (14ch)",
+        "Arch": "4-Level U-Net (DoubleConv 3x3)",
+        "Encoder": "[32, 64, 128, 256] | MaxPool 2x2",
+        "Bottleneck": "512 ch (8x8) | Dropout2d 0.1",
+        "Decoder": "[256, 128, 64, 32] | ConvT2d + Skip",
+        "Pretrain": "None (From Scratch)",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "80 ep x 3 seeds | AdamW 5e-4",
+        "ExactParams": 7766209,
+        "SizeMB": 29.69,
         "Params (M)": 7.77,
-        "Latency (ms)": 4.49,
-        "Threshold": 0.60,
-        "Val F1": 0.6546,
-        "Test F1": 0.6170,
-        "Test IoU": 0.4461,
-        "Precision": 0.6253,
-        "Recall": 0.6089,
-        "TN": 12769351,
-        "FP": 90318,
-        "FN": 96805,
-        "TP": 150726,
+        "MeanF1": 0.6233,
+        "StdF1": 0.0056,
+        "MeanMacroF1": 0.8080,
+        "MeanAcc": 98.59,
+        "MeanIoU": 0.4527,
+        "StdIoU": 0.0059,
+        "MeanPrec": 0.6303,
+        "MeanRec": 0.6167,
+        "MeanPatchF1": 0.8866,
+        "MeanLat": 4.24,
+        "Latency (ms)": 4.17,
+        "Threshold": 0.85,
+        "Val F1": 0.6641,
+        "Test F1": 0.6288,
+        "Morph F1": 0.6288,
+        "Test IoU": 0.4586,
+        "Precision": 0.6467,
+        "Recall": 0.6119,
+        "TN": 12776923,
+        "FP": 82746,
+        "FN": 96072,
+        "TP": 151459,
+        "PatchDetF1": 0.8891,
+        "PatchCM": {"n": 800, "tp": 477, "fp": 60, "fn": 59, "tn": 204, "f1": 0.8891, "acc": 85.12, "tta": "d4_8x", "seed": 123},
+    },
+    {
+        "Experiment": "a1_resunet_12ch",
+        "Code": "A1",
+        "BestSeed": 123,
+        "Label": "A1: ResU-Net 12ch (No DEM)",
+        "GridLabel": "A1: ResU-Net\n(12ch, s123)",
+        "Model": "ResU-Net (Ablation: No DEM/Slope)",
+        "Type": "From Scratch",
+        "Band Mode": "optical12 (12ch)",
+        "Arch": "4-Level ResU-Net (ResBlock 3x3+1x1)",
+        "Encoder": "[32, 64, 128, 256] | MaxPool 2x2",
+        "Bottleneck": "512 ch (8x8) | Dropout2d 0.1",
+        "Decoder": "[256, 128, 64, 32] | ConvT2d + Skip",
+        "Pretrain": "None (Ablation: B1-B12 only)",
+        "Loss": "BCE + BatchDice (1:1)",
+        "Schedule": "80 ep x 3 seeds | AdamW 5e-4",
+        "ExactParams": 8117121,
+        "SizeMB": 31.05,
+        "Params (M)": 8.12,
+        "MeanF1": 0.6121,
+        "StdF1": 0.0310,
+        "MeanMacroF1": 0.8019,
+        "MeanAcc": 98.39,
+        "MeanIoU": 0.4415,
+        "StdIoU": 0.0320,
+        "MeanPrec": 0.5711,
+        "MeanRec": 0.6688,
+        "MeanPatchF1": 0.8214,
+        "MeanLat": 6.85,
+        "Latency (ms)": 6.15,
+        "Threshold": 0.25,
+        "Val F1": 0.6415,
+        "Test F1": 0.6396,
+        "Morph F1": 0.6406,
+        "Test IoU": 0.4702,
+        "Precision": 0.5727,
+        "Recall": 0.7243,
+        "TN": 12725894,
+        "FP": 133775,
+        "FN": 68240,
+        "TP": 179291,
+        "PatchDetF1": 0.8080,
+        "PatchCM": {"n": 800, "tp": 446, "fp": 122, "fn": 90, "tn": 142, "f1": 0.8080, "acc": 73.50, "tta": "d4_8x", "seed": 123},
     },
 ]
 
+TOP9_SINGLE_RUN_RECORDS = [
+    {"#": 1, "Code": "E3", "Checkpoint": "e3_smp_segformer_mitb2_s42_best.pt", "Seed": 42, "Bands": "all14", "t*": 0.70, "Val F1": 0.6993, "Test F1": 0.6877, "Macro F1": 0.8407, "Acc %": 98.76, "IoU": 0.5240, "Prec": 0.6570, "Recall": 0.7214, "Patch F1": 0.8767},
+    {"#": 2, "Code": "E6", "Checkpoint": "e6_smp_segformer_mitb2_spectral17_s42_best.pt", "Seed": 42, "Bands": "spectral17", "t*": 0.65, "Val F1": 0.6737, "Test F1": 0.6682, "Macro F1": 0.8309, "Acc %": 98.73, "IoU": 0.5017, "Prec": 0.6618, "Recall": 0.6746, "Patch F1": 0.8793},
+    {"#": 3, "Code": "E2", "Checkpoint": "e2_resunet_s2024_best.pt", "Seed": 2024, "Bands": "all14", "t*": 0.85, "Val F1": 0.6738, "Test F1": 0.6672, "Macro F1": 0.8303, "Acc %": 98.69, "IoU": 0.5006, "Prec": 0.6416, "Recall": 0.6950, "Patch F1": 0.8869},
+    {"#": 4, "Code": "E5", "Checkpoint": "e5_resunet_spectral17_s123_best.pt", "Seed": 123, "Bands": "spectral17", "t*": 0.70, "Val F1": 0.6847, "Test F1": 0.6611, "Macro F1": 0.8272, "Acc %": 98.70, "IoU": 0.4938, "Prec": 0.6534, "Recall": 0.6690, "Patch F1": 0.8976},
+    {"#": 5, "Code": "E6", "Checkpoint": "e6_smp_segformer_mitb2_spectral17_s123_best.pt", "Seed": 123, "Bands": "spectral17", "t*": 0.80, "Val F1": 0.6787, "Test F1": 0.6600, "Macro F1": 0.8268, "Acc %": 98.75, "IoU": 0.4925, "Prec": 0.6805, "Recall": 0.6406, "Patch F1": 0.8787},
+    {"#": 6, "Code": "E7", "Checkpoint": "e7_torchgeo_ssl4eo_spectral17_s42_best.pt", "Seed": 42, "Bands": "spectral17", "t*": 0.50, "Val F1": 0.6715, "Test F1": 0.6598, "Macro F1": 0.8265, "Acc %": 98.68, "IoU": 0.4924, "Prec": 0.6405, "Recall": 0.6804, "Patch F1": 0.8790},
+    {"#": 7, "Code": "A2", "Checkpoint": "a2_resunet_bce_s2024_best.pt", "Seed": 2024, "Bands": "all14", "t*": 0.55, "Val F1": 0.6825, "Test F1": 0.6567, "Macro F1": 0.8251, "Acc %": 98.74, "IoU": 0.4888, "Prec": 0.6752, "Recall": 0.6391, "Patch F1": 0.8916},
+    {"#": 8, "Code": "E2", "Checkpoint": "e2_resunet_s42_best.pt", "Seed": 42, "Bands": "all14", "t*": 0.85, "Val F1": 0.7055, "Test F1": 0.6541, "Macro F1": 0.8234, "Acc %": 98.57, "IoU": 0.4860, "Prec": 0.6016, "Recall": 0.7168, "Patch F1": 0.8799},
+    {"#": 9, "Code": "E3", "Checkpoint": "e3_smp_segformer_mitb2_s123_best.pt", "Seed": 123, "Bands": "all14", "t*": 0.55, "Val F1": 0.6686, "Test F1": 0.6528, "Macro F1": 0.8232, "Acc %": 98.72, "IoU": 0.4846, "Prec": 0.6710, "Recall": 0.6356, "Patch F1": 0.8751},
+]
+
+VERIFIED_ENSEMBLE_RECORD = {
+    "name": "Soft-Voting Top-3 (E3 s42 0.45 + E6 s42 0.30 + E5 s42 0.25)",
+    "tta": "d4_8x",
+    "threshold": 0.40,
+    "test_f1": 0.6893,
+    "test_morph_f1": 0.6896,
+    "macro_f1": 0.8413,
+    "morph_macro_f1": 0.8414,
+    "pixel_acc_pct": 98.68,
+    "iou": 0.5259,
+    "morph_iou": 0.5263,
+    "precision": 0.6195,
+    "recall": 0.7769,
+    "tp": 192296,
+    "fp": 118091,
+    "fn": 55235,
+    "tn": 12741578,
+    "patch_f1": 0.8819,
+    "patch_acc_pct": 83.50,
+    "patch_tp": 493,
+    "patch_fp": 89,
+    "patch_fn": 43,
+    "patch_tn": 175,
+}
+
 RECORD_BY_EXP = {r["Experiment"]: r for r in VERIFIED_BENCHMARK_RECORDS}
 
-ALL8_CANONICAL_ORDER = [
+ALL9_CANONICAL_ORDER = [
     "e1_unet",
     "e2_resunet",
     "e3_smp_segformer_mitb2",
     "e4_torchgeo_ssl4eo_unet",
     "e5_resunet_spectral17",
     "e6_smp_segformer_mitb2_spectral17",
+    "e7_torchgeo_ssl4eo_spectral17",
     "a1_resunet_12ch",
     "a2_resunet_bce",
 ]
@@ -635,19 +934,26 @@ RESEARCH_GROUPS = {
         "file": "assets/comparisons/hero_group_arch_14ch_test636.png",
         "keys": ["e1_unet", "e2_resunet", "e3_smp_segformer_mitb2", "e4_torchgeo_ssl4eo_unet"],
         "takeaway": (
-            "Compares all 4 model families on identical 14-channel input (all14). On 800 TestData patches, "
-            "residual skip connections lift F1 by +3.68% (E2 0.6538 vs E1 0.6170), and Vision Transformer "
-            "transfer learning (E3 SegFormer MiT-B2) reaches the top score of 0.6865 (+6.95% over U-Net)."
+            "Compares all 4 model families on identical 14-channel input (all14, 3-seed mean, TTA d4_8x). "
+            "Residual skip connections lift Mean F1 by +0.0289 (E2 0.6522 vs E1 0.6233), and Vision Transformer "
+            "transfer learning (E3 SegFormer MiT-B2) achieves the top Mean F1 of 0.6637 (peak s42: 0.6877)."
         ),
     },
     "spectral_17ch": {
-        "label": "2. Spectral Index Effect (14ch vs 17ch: E2 vs E5, E3 vs E6)",
+        "label": "2. Spectral Index Effect (14ch vs 17ch: E2/E5, E3/E6, E4/E7)",
         "file": "assets/comparisons/hero_group_spectral_17ch_test636.png",
-        "keys": ["e2_resunet", "e5_resunet_spectral17", "e3_smp_segformer_mitb2", "e6_smp_segformer_mitb2_spectral17"],
+        "keys": [
+            "e2_resunet",
+            "e5_resunet_spectral17",
+            "e3_smp_segformer_mitb2",
+            "e6_smp_segformer_mitb2_spectral17",
+            "e4_torchgeo_ssl4eo_unet",
+            "e7_torchgeo_ssl4eo_spectral17",
+        ],
         "takeaway": (
-            "Tests adding NDVI, NDWI, and BSI (17ch). For scratch CNN (ResU-Net), spectral17 raises Test F1 "
-            "(0.6538 to 0.6559) and cuts False Positives by nearly 40% (highest Precision: 0.6859). For pretrained "
-            "SegFormer, raw 14ch (0.6865) slightly beats 17ch (0.6657) because self-attention already captures band ratios."
+            "Tests adding NDVI, NDWI, and BSI (17ch, 3-seed mean, TTA d4_8x). For TorchGeo SSL4EO-S12 (E4 to E7), "
+            "spectral indices raise Mean F1 by +0.0148 (0.6336 to 0.6484). For ResU-Net (E5) and SegFormer (E6), "
+            "mean pixel F1 dips slightly (-0.0095 and -0.0083) while Patch Det F1 improves for both (and E5 gains +0.0466 Precision)."
         ),
     },
     "ablation": {
@@ -655,9 +961,9 @@ RESEARCH_GROUPS = {
         "file": "assets/comparisons/hero_group_ablation_test636.png",
         "keys": ["e2_resunet", "a1_resunet_12ch", "a2_resunet_bce"],
         "takeaway": (
-            "Isolates the contribution of topography and Dice loss against E2 ResU-Net (0.6538). Removing ALOS PALSAR "
-            "DEM and Slope (A1) drops Test F1 by -3.58% to 0.6180 (Wilcoxon p=0.000000). Removing Batch Dice Loss (A2) "
-            "drops Recall by -7.05% (0.7179 to 0.6474) on minority landslide pixels."
+            "Isolates topography and Dice loss against E2 ResU-Net (0.6522 +/- 0.0160, 3 seeds). Removing ALOS PALSAR "
+            "DEM and Slope (A1) drops Mean F1 by -0.0401 to 0.6121 (widest std: 0.0310) and cuts Patch Det F1 by -0.0623. "
+            "Removing Batch Dice Loss (A2: 0.6508 +/- 0.0053) tightens variance and Precision (+0.0435) but lowers Recall (-0.0499)."
         ),
     },
 }
@@ -670,13 +976,14 @@ SHOWCASE_HERO_PATCHES = [
 ]
 
 VERIFIED_WILCOXON_RECORDS = [
-    {"Reference (Best)": "E3 (SegFormer 14ch)", "Compared Model": "E6 (SegFormer 17ch)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0073, "Wilcoxon p-value": 0.000175, "Significant (p<0.05)": "Yes"},
-    {"Reference (Best)": "E3 (SegFormer 14ch)", "Compared Model": "E5 (ResU-Net 17ch)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0258, "Wilcoxon p-value": 0.000001, "Significant (p<0.05)": "Yes"},
-    {"Reference (Best)": "E3 (SegFormer 14ch)", "Compared Model": "E2 (ResU-Net 14ch)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0143, "Wilcoxon p-value": 0.695362, "Significant (p<0.05)": "No"},
-    {"Reference (Best)": "E3 (SegFormer 14ch)", "Compared Model": "A2 (ResU-Net BCE-only)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0067, "Wilcoxon p-value": 0.115056, "Significant (p<0.05)": "No"},
-    {"Reference (Best)": "E3 (SegFormer 14ch)", "Compared Model": "E4 (TorchGeo SSL4EO)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0340, "Wilcoxon p-value": 0.000058, "Significant (p<0.05)": "Yes"},
-    {"Reference (Best)": "E3 (SegFormer 14ch)", "Compared Model": "A1 (ResU-Net No DEM/Slope)", "Positive Patches (N)": 536, "Delta Mean Patch F1": 0.1027, "Wilcoxon p-value": 0.000000, "Significant (p<0.05)": "Yes"},
-    {"Reference (Best)": "E3 (SegFormer 14ch)", "Compared Model": "E1 (U-Net Baseline)", "Positive Patches (N)": 536, "Delta Mean Patch F1": 0.0022, "Wilcoxon p-value": 0.915538, "Significant (p<0.05)": "No"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "E6 (SegFormer 17ch, s42)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0103, "Wilcoxon p-value": 0.000002, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "E2 (ResU-Net 14ch, s2024)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0307, "Wilcoxon p-value": 0.000001, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "E5 (ResU-Net 17ch, s123)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0188, "Wilcoxon p-value": 0.000394, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "E7 (TorchGeo SSL4EO 17ch, s42)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0413, "Wilcoxon p-value": 0.000036, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "A2 (ResU-Net BCE-only, s2024)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0429, "Wilcoxon p-value": 0.000000, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "A1 (ResU-Net No DEM/Slope, s123)", "Positive Patches (N)": 536, "Delta Mean Patch F1": 0.0531, "Wilcoxon p-value": 0.000006, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "E4 (TorchGeo SSL4EO 14ch, s2024)", "Positive Patches (N)": 536, "Delta Mean Patch F1": -0.0300, "Wilcoxon p-value": 0.000001, "Significant (p<0.05)": "Yes"},
+    {"Reference (Best)": "E3 (SegFormer 14ch, s42)", "Compared Model": "E1 (U-Net Baseline, s123)", "Positive Patches (N)": 536, "Delta Mean Patch F1": 0.0002, "Wilcoxon p-value": 0.025091, "Significant (p<0.05)": "Yes"},
 ]
 
 SAMPLE_ORDER = [
@@ -705,23 +1012,48 @@ def compute_macro_and_acc(rec: dict) -> tuple:
     return macro_f1, pix_acc
 
 
+def _get_hf_settings() -> tuple:
+    repo_id = ""
+    hf_token = ""
+    try:
+        repo_id = str(st.secrets.get("HF_MODEL_REPO", "")).strip()
+        hf_token = str(st.secrets.get("HF_TOKEN", "")).strip()
+    except Exception:
+        pass
+    if not repo_id:
+        repo_id = os.environ.get("HF_MODEL_REPO", "").strip() or DEFAULT_HF_MODEL_REPO
+    if not hf_token:
+        hf_token = os.environ.get("HF_TOKEN", "").strip()
+    return repo_id, (hf_token if hf_token else False)
+
+
+def _find_local_checkpoint(exp_key: str) -> str:
+    rec = RECORD_BY_EXP[exp_key]
+    best_seed = rec["BestSeed"]
+    candidates = [
+        os.path.join("weights", f"{exp_key}_s{best_seed}_best.pt"),
+        os.path.join("outputs", f"{exp_key}_s{best_seed}", "best_model.pt"),
+        os.path.join("weights", f"{exp_key}_s42_best.pt"),
+        os.path.join("outputs", f"{exp_key}_s42", "best_model.pt"),
+        os.path.join("outputs", "checkpoints", f"{exp_key}_best.pt"),
+    ]
+    for path in candidates:
+        if os.path.exists(path):
+            return os.path.normpath(path).replace("\\", "/")
+    return ""
+
+
 def resolve_project_checkpoints() -> dict:
     """
-    Maps each official trained experiment key (ordered by verified Test F1) to its
-    local `.pt` file inside `weights/` or `outputs/`. Excludes uninitialized/external models.
+    Maps each official trained experiment key to its locally available `.pt` file
+    inside `weights/` or `outputs/`, preferring each experiment's best seed.
     """
     found = {}
     for rec in VERIFIED_BENCHMARK_RECORDS:
         exp_key = rec["Experiment"]
-        candidates = [
-            os.path.join("weights", f"{exp_key}_s42_best.pt"),
-            os.path.join("outputs", f"{exp_key}_s42", "best_model.pt"),
-            os.path.join("outputs", "checkpoints", f"{exp_key}_best.pt"),
-        ]
-        for path in candidates:
-            if os.path.exists(path):
-                found[exp_key] = os.path.normpath(path).replace("\\", "/")
-                break
+        local_path = _find_local_checkpoint(exp_key)
+        if local_path:
+            found[exp_key] = local_path
     return found
 
 
@@ -734,40 +1066,50 @@ def has_local_dataset() -> bool:
     return False
 
 
-@st.cache_resource(show_spinner="Syncing trained checkpoints from Hugging Face Hub...")
-def sync_hf_hub_checkpoints():
+@st.cache_resource(show_spinner="Downloading selected best-seed checkpoint from Hugging Face Hub...")
+def fetch_hf_checkpoint_once(exp_key: str, seed: int) -> tuple:
     """
-    Auto-downloads the project's public trained `.pt` checkpoints into `weights/` once
-    per session from Hugging Face Model Hub (`HF_MODEL_REPO` or `DEFAULT_HF_MODEL_REPO`).
+    Downloads only the single requested best-seed `.pt` file (31-131 MB) on demand
+    instead of pulling the full 27-checkpoint archive (1.86 GB) on container startup.
+    Returns `(local_path_or_none, error_message_or_none)`.
     """
-    repo_id = ""
+    repo_id, token_arg = _get_hf_settings()
+    fname = f"{exp_key}_s{seed}_best.pt"
+    local_target = os.path.join("weights", fname)
+    if os.path.exists(local_target):
+        return os.path.normpath(local_target).replace("\\", "/"), None
     try:
-        repo_id = str(st.secrets.get("HF_MODEL_REPO", "")).strip()
-    except Exception:
-        repo_id = ""
-    if not repo_id:
-        repo_id = os.environ.get("HF_MODEL_REPO", "").strip() or DEFAULT_HF_MODEL_REPO
-    if not repo_id:
-        return None
+        from huggingface_hub import hf_hub_download
 
-    try:
-        from huggingface_hub import HfApi, hf_hub_download
-
-        api = HfApi()
         os.makedirs("weights", exist_ok=True)
-        for fname in api.list_repo_files(repo_id=repo_id, repo_type="model"):
-            if fname.endswith(".pt"):
-                local_target = os.path.join("weights", os.path.basename(fname))
-                if not os.path.exists(local_target):
-                    hf_hub_download(
-                        repo_id=repo_id,
-                        filename=fname,
-                        repo_type="model",
-                        local_dir="weights",
-                    )
-        return None
+        hf_hub_download(
+            repo_id=repo_id,
+            filename=fname,
+            repo_type="model",
+            local_dir="weights",
+            token=token_arg,
+        )
+        return os.path.normpath(local_target).replace("\\", "/"), None
     except Exception as exc:
-        return str(exc)
+        msg = str(exc)
+        if "401" in msg or "GatedRepoError" in type(exc).__name__ or "gated" in msg.lower():
+            return None, (
+                f"Hugging Face repo `{repo_id}` currently requires authentication (gated/401). "
+                "Disable gated access in repository Settings or configure a read-only `HF_TOKEN`."
+            )
+        return None, msg
+
+
+def ensure_model_checkpoint(exp_key: str) -> tuple:
+    """
+    Returns `(checkpoint_path_or_none, warning_or_error_or_none)` for an official experiment.
+    Prefers the local best-seed file; otherwise falls back to local s42 if cached, or fetches on demand.
+    """
+    local_path = _find_local_checkpoint(exp_key)
+    if local_path:
+        return local_path, None
+    rec = RECORD_BY_EXP[exp_key]
+    return fetch_hf_checkpoint_once(exp_key, rec["BestSeed"])
 
 
 @st.cache_resource(max_entries=2, show_spinner="Loading trained segmentation model...")
@@ -955,63 +1297,72 @@ def run_sequential_hero_figure(
     return buf.getvalue(), df_out
 
 
-# Sync official trained checkpoints from Hugging Face Hub once per session
-sync_err = sync_hf_hub_checkpoints()
-checkpoint_map = resolve_project_checkpoints()
-available_exp_keys = list(checkpoint_map.keys())
+# Official catalog (all 9 experiments ranked by 3-seed Mean Test F1); weights load on demand.
+all_exp_keys = [r["Experiment"] for r in VERIFIED_BENCHMARK_RECORDS]
 
 # ----------------- SIDEBAR CONTROLS (TRAINED MODELS ONLY) -----------------
 st.sidebar.markdown('<div class="ls-side-brand">Landslide4Sense</div>', unsafe_allow_html=True)
 st.sidebar.markdown(
-    '<div class="ls-side-note">Multi-model satellite landslide segmentation workbench (8 trained checkpoints).</div>',
+    '<div class="ls-side-note">Multi-model satellite landslide segmentation workbench (9 configs, 27 trained runs).</div>',
     unsafe_allow_html=True,
 )
 
 st.sidebar.markdown('<div class="ls-side-group">1. Trained Model</div>', unsafe_allow_html=True)
-if not available_exp_keys:
-    st.error(
-        "Trained project checkpoints are not available locally yet. "
-        f"Verify internet access to Hugging Face Hub (`{DEFAULT_HF_MODEL_REPO}`) or place `.pt` files inside `weights/`."
-    )
-    if sync_err:
-        st.caption(f"Sync error detail: {sync_err}")
-    if st.button("Retry Checkpoint Sync"):
-        sync_hf_hub_checkpoints.clear()
-        st.rerun()
-    st.stop()
-
 selected_exp_key = st.sidebar.selectbox(
     "Select Model:",
-    available_exp_keys,
+    all_exp_keys,
     index=0,
     format_func=lambda k: RECORD_BY_EXP[k]["Label"],
-    help="Only the 8 official models trained for this project are listed, ranked by verified TestData F1.",
+    help="All 9 official experiments trained across 3 seeds (42, 123, 2024), ranked by Mean TestData F1 (TTA d4_8x).",
 )
 sel_rec = RECORD_BY_EXP[selected_exp_key]
+checkpoint_path, sync_err = ensure_model_checkpoint(selected_exp_key)
+checkpoint_map = resolve_project_checkpoints()
+available_exp_keys = list(checkpoint_map.keys())
 sel_macro_f1, sel_pix_acc = compute_macro_and_acc(sel_rec)
+active_weight_name = os.path.basename(checkpoint_path) if checkpoint_path else f"Not synced (s{sel_rec['BestSeed']})"
 st.sidebar.markdown(
     f"""
     <div class="ls-side-spec">
         <strong>TYPE</strong> {sel_rec['Type']}<br>
-        <strong>BANDS</strong> {sel_rec['Band Mode']} &middot; <strong>PARAMS</strong> {sel_rec['Params (M)']:.2f}M<br>
-        <strong>TEST F1</strong> {sel_rec['Test F1']:.4f} &middot; <strong>MACRO F1</strong> {sel_macro_f1:.4f}<br>
-        <strong>TEST IoU</strong> {sel_rec['Test IoU']:.4f} &middot; <strong>ACC</strong> {sel_pix_acc:.2f}%
+        <strong>BANDS</strong> {sel_rec['Band Mode']} &middot; <strong>BEST</strong> s{sel_rec['BestSeed']}<br>
+        <strong>PARAMS</strong> {sel_rec['Params (M)']:.2f}M ({sel_rec['SizeMB']:.1f} MiB)<br>
+        <strong>MEAN F1</strong> {sel_rec['MeanF1']:.4f} &plusmn; {sel_rec['StdF1']:.4f} (3 seeds)<br>
+        <strong>BEST F1</strong> {sel_rec['Test F1']:.4f} &middot; <strong>IoU</strong> {sel_rec['Test IoU']:.4f}<br>
+        <strong>MACRO</strong> {sel_macro_f1:.4f} &middot; <strong>ACC</strong> {sel_pix_acc:.2f}%
+        <hr class="ls-spec-divider">
+        <div class="ls-spec-kicker">Architecture Spec</div>
+        <strong>ARCH</strong> {sel_rec['Arch']}<br>
+        <strong>ENC</strong> {sel_rec['Encoder']}<br>
+        <strong>BOTTLENECK</strong> {sel_rec['Bottleneck']}<br>
+        <strong>DEC</strong> {sel_rec['Decoder']}<br>
+        <strong>PRETRAIN</strong> {sel_rec['Pretrain']}<br>
+        <strong>LOSS</strong> {sel_rec['Loss']}<br>
+        <strong>TRAIN</strong> {sel_rec['Schedule']}<br>
+        <strong>FILE</strong> {active_weight_name}
     </div>
     """,
     unsafe_allow_html=True,
 )
+if sync_err:
+    st.sidebar.warning(sync_err)
+    if st.sidebar.button("Retry Download", use_container_width=True):
+        fetch_hf_checkpoint_once.clear()
+        st.rerun()
 
 st.sidebar.markdown('<div class="ls-side-group">2. Inference Controls</div>', unsafe_allow_html=True)
 tta_mode = st.sidebar.segmented_control(
     "Test-Time Augmentation (TTA):",
     options=["none", "d4_4x", "d4_8x"],
     default="d4_4x",
-    help="Averages sigmoid probabilities across spatial flips and 90-degree rotations.",
+    help="Averages sigmoid probabilities across spatial flips and 90-degree rotations (benchmark uses d4_8x).",
 ) or "d4_4x"
 
-checkpoint_path = checkpoint_map[selected_exp_key]
-model, device, model_meta = load_model_cached(checkpoint_path)
-default_thr = float(model_meta.get("optimal_threshold", sel_rec["Threshold"]) or sel_rec["Threshold"])
+model = device = model_meta = None
+default_thr = float(sel_rec["Threshold"])
+if checkpoint_path:
+    model, device, model_meta = load_model_cached(checkpoint_path)
+    default_thr = float(model_meta.get("optimal_threshold", sel_rec["Threshold"]) or sel_rec["Threshold"])
 
 threshold = st.sidebar.slider(
     "Confidence Threshold:",
@@ -1099,12 +1450,12 @@ st.markdown(
                 <h1 class="ls-title">Landslide4Sense Detection</h1>
                 <p class="ls-subtitle">
                     Pixel-level landslide semantic segmentation on Sentinel-2 multispectral imagery and
-                    ALOS PALSAR topography across 8 trained experiments (U-Net, ResU-Net, SegFormer MiT-B2, TorchGeo SSL4EO-S12).
+                    ALOS PALSAR topography across 9 experiments x 3 seeds (27 trained runs: U-Net, ResU-Net, SegFormer MiT-B2, TorchGeo SSL4EO-S12).
                 </p>
             </div>
             <div class="ls-status-pill">
                 <span class="ls-dot-live"></span>
-                <span>{len(available_exp_keys)} Trained Models Ready</span>
+                <span>{len(available_exp_keys)}/9 Cached &middot; 27 Runs Verified</span>
             </div>
         </div>
         <div class="ls-telemetry-bar">
@@ -1131,7 +1482,12 @@ tab_infer, tab_compare, tab_bench, tab_docs = st.tabs([
 
 # ================= TAB 1: SINGLE-MODEL SEGMENTATION =================
 with tab_infer:
-    if raw_img is None:
+    if model is None:
+        st.warning(
+            f"Checkpoint for **{sel_rec['Code']} ({sel_rec['Model']})** is not cached locally yet. "
+            f"{sync_err or ''} Tabs 2 to 4 (Hero Comparison, 9-Model Benchmark, and Methodology) remain fully available."
+        )
+    elif raw_img is None:
         st.info(
             "No satellite patch is loaded yet. Select a built-in Landslide4Sense patch or upload an .h5 file "
             "(128x128x14) from the sidebar to run segmentation."
@@ -1164,9 +1520,9 @@ with tab_infer:
         with stage_col:
             with st.container(border=True):
                 view_options = (
-                    ["4-Panel Overview", "Spatial Error Map", "Confusion Matrix", "Prediction Overlay", "Probability Heatmap"]
+                    ["4-Panel", "Error Map", "Overlay", "Heatmap", "Matrix"]
                     if gt_mask is not None
-                    else ["2-Panel Overview", "Prediction Overlay", "Probability Heatmap"]
+                    else ["2-Panel", "Overlay", "Heatmap"]
                 )
                 active_view = st.segmented_control(
                     "Inspection View:",
@@ -1175,7 +1531,7 @@ with tab_infer:
                     label_visibility="collapsed",
                 ) or view_options[0]
 
-                if active_view == "4-Panel Overview" and gt_mask is not None:
+                if active_view == "4-Panel" and gt_mask is not None:
                     r1c1, r1c2 = st.columns(2)
                     with r1c1:
                         render_image_figure(
@@ -1204,7 +1560,7 @@ with tab_infer:
                         render_image_figure(prob_map, "Probability Heatmap [0-1]", cmap="inferno", vmin=0, vmax=1, colorbar=True)
                     with r2c2:
                         render_image_figure(gt_mask, "Ground Truth Mask", cmap="gray", vmin=0, vmax=1)
-                elif active_view == "2-Panel Overview":
+                elif active_view == "2-Panel":
                     r1c1, r1c2 = st.columns(2)
                     with r1c1:
                         render_image_figure(
@@ -1213,13 +1569,13 @@ with tab_infer:
                         )
                     with r1c2:
                         render_image_figure(prob_map, "Probability Heatmap [0-1]", cmap="inferno", vmin=0, vmax=1, colorbar=True)
-                elif active_view == "Spatial Error Map" and gt_mask is not None:
+                elif active_view == "Error Map" and gt_mask is not None:
                     render_image_figure(
                         build_spatial_error_map(rgb_vis, gt_mask, pred_mask),
                         f"{sel_rec['Code']}: Spatial Error Map (TP / FP / FN)",
                         figsize=(6.0, 6.0),
                     )
-                elif active_view == "Confusion Matrix" and gt_mask is not None:
+                elif active_view == "Matrix" and gt_mask is not None:
                     pm_cm = calculate_patch_metrics(pred_mask, gt_mask)
                     fig_cm = plot_confusion_matrix(
                         tn=pm_cm["tn"],
@@ -1233,7 +1589,7 @@ with tab_infer:
                     )
                     st.pyplot(fig_cm, use_container_width=True)
                     plt.close(fig_cm)
-                elif active_view == "Prediction Overlay":
+                elif active_view == "Overlay":
                     render_image_figure(
                         build_rgb_overlay(rgb_vis, pred_mask),
                         f"RGB + Prediction Overlay (Th={threshold:.2f})",
@@ -1291,11 +1647,11 @@ with tab_infer:
                         <div class="ls-stat-list">
                             <div class="ls-stat-item"><span class="k">Macro F1 (2-Class)</span><span class="v">{pm['macro_f1']:.4f}</span></div>
                             <div class="ls-stat-item"><span class="k">Pixel Accuracy</span><span class="v">{pm['accuracy']*100:.2f}%</span></div>
-                            <div class="ls-stat-item"><span class="k">Precision / Recall</span><span class="v">{pm['precision']:.4f} / {pm['recall']:.4f}</span></div>
+                            <div class="ls-stat-item"><span class="k">Prec / Recall</span><span class="v">{pm['precision']:.4f} / {pm['recall']:.4f}</span></div>
                             <div class="ls-stat-item"><span class="k">TP / FP / FN</span><span class="v">{pm['tp']:,} / {pm['fp']:,} / {pm['fn']:,}</span></div>
-                            <div class="ls-stat-item"><span class="k">Predicted Area</span><span class="v">{area_info['area_hectares']:.2f} Ha ({area_info['area_m2']:,.0f} m²)</span></div>
-                            <div class="ls-stat-item"><span class="k">Ground Truth Area</span><span class="v">{pm['gt_area_ha']:.2f} Ha ({pm['gt_pixel_pct']:.2f}%)</span></div>
-                            <div class="ls-stat-item"><span class="k">Area Difference</span><span class="v">{delta_sign}{area_delta:.2f} Ha</span></div>
+                            <div class="ls-stat-item"><span class="k">Pred Area</span><span class="v">{area_info['area_hectares']:.2f} Ha ({area_info['area_m2']:,.0f} m²)</span></div>
+                            <div class="ls-stat-item"><span class="k">GT Area</span><span class="v">{pm['gt_area_ha']:.2f} Ha ({pm['gt_pixel_pct']:.2f}%)</span></div>
+                            <div class="ls-stat-item"><span class="k">Area Delta</span><span class="v">{delta_sign}{area_delta:.2f} Ha</span></div>
                         </div>
                     </div>
                     <div class="ls-card">
@@ -1365,9 +1721,6 @@ with tab_infer:
                 use_container_width=True,
             )
 
-            with st.container(border=True):
-                render_image_figure(rgb_vis, "Reference: True Color RGB (B4-B3-B2)", figsize=(4.0, 3.2))
-
         st.markdown(
             """
             <div class="ls-section-header">
@@ -1400,7 +1753,7 @@ with tab_compare:
         """
         <div class="ls-section-header">
             <h2>Qualitative Hero Model Comparison</h2>
-            <span>RGB | Ground Truth | TP/FP/FN Error Maps across all 8 models</span>
+            <span>RGB | Ground Truth | TP/FP/FN Error Maps across all 9 experiments</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1408,10 +1761,10 @@ with tab_compare:
 
     cmp_mode = st.segmented_control(
         "Comparison Mode:",
-        options=["All 8 Models (2x5 Hero)", "Research Groups", "Head-to-Head (2 Models)"],
-        default="All 8 Models (2x5 Hero)",
+        options=["All Models Hero", "Research Groups", "Head-to-Head (2 Models)"],
+        default="All Models Hero",
         label_visibility="collapsed",
-    ) or "All 8 Models (2x5 Hero)"
+    ) or "All Models Hero"
 
     hero_meta_path = os.path.join("assets", "comparisons", "hero_metrics_summary.json")
     hero_meta = {}
@@ -1422,15 +1775,27 @@ with tab_compare:
         except Exception:
             hero_meta = {}
 
-    if cmp_mode == "All 8 Models (2x5 Hero)":
+    if cmp_mode == "All Models Hero":
+        colab_hero_path = os.path.join("assets", "comparisons", "hero_9model_colab_d4_8x.png")
+        showcase_options = list(SHOWCASE_HERO_PATCHES)
+        if os.path.exists(colab_hero_path):
+            showcase_options.append(("colab_9model", "TestData #799: All-9 Best-Seed (Cloudy Slope Diagnostic, TTA=d4_8x)"))
+
         sel_col, btn_col = st.columns([2.2, 1.0], gap="medium")
         with sel_col:
             patch_slug = st.selectbox(
                 "Pre-Rendered Showcase Patch (Instant, Zero Extra RAM):",
-                [s for s, _ in SHOWCASE_HERO_PATCHES],
-                format_func=lambda s: dict(SHOWCASE_HERO_PATCHES)[s],
+                [s for s, _ in showcase_options],
+                format_func=lambda s: dict(showcase_options)[s],
             )
-        png_path = os.path.join("assets", "comparisons", f"hero_all8_{patch_slug}.png")
+        if patch_slug == "colab_9model":
+            png_path = colab_hero_path
+            dl_label = "Download All-9 Hero PNG"
+        else:
+            p9 = os.path.join("assets", "comparisons", f"hero_all9_{patch_slug}.png")
+            p8 = os.path.join("assets", "comparisons", f"hero_all8_{patch_slug}.png")
+            png_path = p9 if os.path.exists(p9) else p8
+            dl_label = "Download All-9 Hero PNG" if os.path.exists(p9) else "Download Pre-Rendered Hero PNG"
 
         if os.path.exists(png_path):
             with open(png_path, "rb") as fimg:
@@ -1438,9 +1803,9 @@ with tab_compare:
             with btn_col:
                 st.markdown("<div style='height:27px'></div>", unsafe_allow_html=True)
                 st.download_button(
-                    label="Download All-8 Hero PNG",
+                    label=dl_label,
                     data=png_bytes,
-                    file_name=f"hero_all8_{patch_slug}.png",
+                    file_name=os.path.basename(png_path),
                     mime="image/png",
                     use_container_width=True,
                 )
@@ -1450,60 +1815,88 @@ with tab_compare:
             if patch_slug in hero_meta:
                 m_dict = hero_meta[patch_slug]["models"]
                 tbl_rows = []
-                for ek in ALL8_CANONICAL_ORDER:
+                for ek in ALL9_CANONICAL_ORDER:
                     if ek in m_dict:
                         r = RECORD_BY_EXP[ek]
                         mm = m_dict[ek]
                         tbl_rows.append({
                             "Code": r["Code"],
                             "Model": r["Model"],
-                            "Type": r["Type"],
-                            "Band Mode": r["Band Mode"],
+                            "Bands": r["Band Mode"].split()[0],
                             "t*": mm["threshold"],
-                            "Patch F1": mm["f1"],
+                            "F1": mm["f1"],
                             "Macro F1": mm["macro_f1"],
-                            "Patch IoU": mm["iou"],
-                            "Precision": mm["precision"],
+                            "IoU": mm["iou"],
+                            "Prec": mm["precision"],
                             "Recall": mm["recall"],
-                            "Pred Area (Ha)": mm["pred_area_ha"],
-                            "GT Area (Ha)": mm["gt_area_ha"],
+                            "Pred (Ha)": mm["pred_area_ha"],
+                            "GT (Ha)": mm["gt_area_ha"],
                         })
-                df_pm = pd.DataFrame(tbl_rows).sort_values("Patch F1", ascending=False).reset_index(drop=True)
-                st.dataframe(df_pm, use_container_width=True, hide_index=True)
+                df_pm = pd.DataFrame(tbl_rows).sort_values("F1", ascending=False).reset_index(drop=True)
+                st.dataframe(
+                    df_pm,
+                    use_container_width=True,
+                    hide_index=True,
+                    column_config={
+                        "Code": st.column_config.TextColumn("Code", width="small"),
+                        "Model": st.column_config.TextColumn("Model", width="medium"),
+                        "Bands": st.column_config.TextColumn("Bands", width="small"),
+                        "t*": st.column_config.NumberColumn("t*", format="%.2f", width="small"),
+                        "F1": st.column_config.NumberColumn("Patch F1", format="%.4f", width="small"),
+                        "Macro F1": st.column_config.NumberColumn("Macro F1", format="%.4f", width="small"),
+                        "IoU": st.column_config.NumberColumn("IoU", format="%.4f", width="small"),
+                        "Prec": st.column_config.NumberColumn("Prec", format="%.4f", width="small"),
+                        "Recall": st.column_config.NumberColumn("Recall", format="%.4f", width="small"),
+                        "Pred (Ha)": st.column_config.NumberColumn("Pred Ha", format="%.2f", width="small"),
+                        "GT (Ha)": st.column_config.NumberColumn("GT Ha", format="%.2f", width="small"),
+                    },
+                )
+                extra_note = (
+                    " Showing pre-rendered All-8 (s42) showcase grid; select TestData #799 (All-9 Best-Seed) in the dropdown "
+                    "or re-run `python src/generate_hero_comparisons.py --tta d4_8x` with all 9 best seeds cached."
+                    if os.path.basename(png_path).startswith("hero_all8_")
+                    else ""
+                )
                 st.caption(
                     "Note: The terracotta border highlights the highest F1 on this individual patch. "
                     "Single-patch rankings vary by terrain, cloud cover, and scar size; use the full "
-                    "800-patch TestData benchmark in Tab 3 for overall model ranking."
+                    "800-patch, 3-seed TestData benchmark in Tab 3 for overall model ranking." + extra_note
+                )
+            elif patch_slug == "colab_9model":
+                st.caption(
+                    "Exported directly from Google Colab T4 GPU after completing all 27 runs (9 best-seed models, TTA=d4_8x, locked ValidData threshold t*)."
                 )
         else:
             st.info(
-                f"Pre-rendered figure `{png_path}` not found. Run `py -3.10 src/generate_hero_comparisons.py` "
+                f"Pre-rendered figure `{png_path}` not found. Run `python src/generate_hero_comparisons.py --tta d4_8x` "
                 "or generate a live comparison below."
             )
 
-        with st.expander(f"Generate Live All-8 Hero on Current Sidebar Patch ({sample_short})"):
+        with st.expander(f"Generate Live Multi-Model Hero on Current Sidebar Patch ({sample_short})"):
             st.caption(
-                "Evaluates all 8 checkpoints sequentially (one model in memory at a time with gc.collect) "
-                "using the active TTA mode and noise filter. Useful for custom uploaded .h5 patches."
+                f"Evaluates all locally cached official checkpoints ({len(available_exp_keys)}/9 cached) sequentially "
+                "(one model in memory at a time with gc.collect) using the active TTA mode and noise filter."
             )
             if raw_img is None:
                 st.info("Load or upload an .h5 patch in the sidebar first.")
-            elif st.button("Run Live All-8 Hero Comparison", key="btn_live_all8"):
+            elif len(available_exp_keys) < 2:
+                st.info("Select and sync at least 2 checkpoints to run live multi-model comparison.")
+            elif st.button(f"Run Live {len(available_exp_keys)}-Model Hero Comparison", key="btn_live_all9"):
                 live_png, live_df = run_sequential_hero_figure(
-                    exp_keys=ALL8_CANONICAL_ORDER,
+                    exp_keys=ALL9_CANONICAL_ORDER,
                     ckpt_map=checkpoint_map,
                     raw_img=raw_img,
                     gt_mask=gt_mask,
-                    title=f"All-8 Models Live Comparison: {sample_short} (TTA={tta_mode}, Morph>={min_component_pixels}px)",
+                    title=f"All-{len(available_exp_keys)} Models Live Comparison: {sample_short} (TTA={tta_mode}, Morph>={min_component_pixels}px)",
                     tta_mode=tta_mode,
                     min_pixels=min_component_pixels,
-                    max_cols=5,
+                    max_cols=6 if len(available_exp_keys) >= 9 else 5,
                 )
                 st.image(live_png, use_container_width=True)
                 st.download_button(
-                    label="Download Live All-8 Hero PNG",
+                    label="Download Live Hero PNG",
                     data=live_png,
-                    file_name=f"live_hero_all8_{sample_name.replace('/', '_').replace('.h5', '')}.png",
+                    file_name=f"live_hero_{sample_name.replace('/', '_').replace('.h5', '')}.png",
                     mime="image/png",
                 )
                 st.dataframe(live_df, use_container_width=True, hide_index=True)
@@ -1532,9 +1925,9 @@ with tab_compare:
                     use_container_width=True,
                 )
             with st.container(border=True):
-                st.image(g_bytes, caption="Flagship TestData Patch #636 (Clear Scar, 6.14 Ha, TTA=d4_4x)", use_container_width=True)
+                st.image(g_bytes, caption="Flagship TestData Patch #636 (Clear Scar, 6.14 Ha)", use_container_width=True)
 
-        if raw_img is not None:
+        if raw_img is not None and len(available_exp_keys) >= 2:
             if st.button(f"Generate This Group Hero on Sidebar Patch ({sample_short})", key="btn_live_grp"):
                 live_g_png, live_g_df = run_sequential_hero_figure(
                     exp_keys=grp_info["keys"],
@@ -1544,7 +1937,7 @@ with tab_compare:
                     title=f"{grp_info['label']} on {sample_short} (TTA={tta_mode})",
                     tta_mode=tta_mode,
                     min_pixels=min_component_pixels,
-                    max_cols=6,
+                    max_cols=4 if grp_key == "spectral_17ch" else 6,
                 )
                 st.image(live_g_png, use_container_width=True)
                 st.download_button(
@@ -1558,70 +1951,73 @@ with tab_compare:
     else:
         if raw_img is None:
             st.info("Select or upload an .h5 patch from the sidebar to compare two models head-to-head.")
-        elif len(available_exp_keys) < 2:
-            st.info("At least 2 trained project models are required for head-to-head comparison.")
         else:
             st.caption(
-                "Memory guard active (max_entries=2 cached models + gc.collect). Defaults to E3 (Best) vs E1 (Baseline) "
-                "using each model's locked optimal validation threshold (t*)."
+                "Memory guard active (max_entries=2 cached models + gc.collect). Downloads selected best-seed weights "
+                "on demand. Defaults to E3 (Best) vs E1 (Baseline) using each model's locked threshold (t*)."
             )
-            default_b = available_exp_keys.index("e1_unet") if "e1_unet" in available_exp_keys else len(available_exp_keys) - 1
+            default_b = all_exp_keys.index("e1_unet") if "e1_unet" in all_exp_keys else len(all_exp_keys) - 1
             cc1, cc2 = st.columns(2, gap="medium")
-            ek_a = cc1.selectbox("Model A:", available_exp_keys, index=0, format_func=lambda k: RECORD_BY_EXP[k]["Label"], key="h2h_a")
-            ek_b = cc2.selectbox("Model B:", available_exp_keys, index=default_b, format_func=lambda k: RECORD_BY_EXP[k]["Label"], key="h2h_b")
+            ek_a = cc1.selectbox("Model A:", all_exp_keys, index=0, format_func=lambda k: RECORD_BY_EXP[k]["Label"], key="h2h_a")
+            ek_b = cc2.selectbox("Model B:", all_exp_keys, index=default_b, format_func=lambda k: RECORD_BY_EXP[k]["Label"], key="h2h_b")
 
-            rgb_vis = get_rgb_composite(raw_img)
-            results_pair = {}
-            for ek, slot in [(ek_a, "A"), (ek_b, "B")]:
-                m_obj, m_dev, m_meta = load_model_cached(checkpoint_map[ek])
-                rec_i = RECORD_BY_EXP[ek]
-                thr_u = float(m_meta.get("optimal_threshold", rec_i["Threshold"]) or rec_i["Threshold"])
-                r_out = predict_single_patch(
-                    m_obj, raw_img, m_dev,
-                    band_mode=m_meta["band_mode"],
-                    stats_dict=m_meta.get("stats"),
-                    threshold=thr_u,
-                    tta_mode=tta_mode,
-                    min_component_pixels=min_component_pixels,
-                )
-                pm_i = calculate_patch_metrics(r_out["pred_mask"], gt_mask) if gt_mask is not None else None
-                results_pair[slot] = (rec_i, thr_u, r_out, pm_i)
+            cp_a, err_a = ensure_model_checkpoint(ek_a)
+            cp_b, err_b = ensure_model_checkpoint(ek_b)
+            if not cp_a or not cp_b:
+                st.warning(f"Unable to load both selected checkpoints locally. {err_a or err_b or ''}")
+            else:
+                rgb_vis = get_rgb_composite(raw_img)
+                results_pair = {}
+                for ek, cp_i, slot in [(ek_a, cp_a, "A"), (ek_b, cp_b, "B")]:
+                    m_obj, m_dev, m_meta = load_model_cached(cp_i)
+                    rec_i = RECORD_BY_EXP[ek]
+                    thr_u = float(m_meta.get("optimal_threshold", rec_i["Threshold"]) or rec_i["Threshold"])
+                    r_out = predict_single_patch(
+                        m_obj, raw_img, m_dev,
+                        band_mode=m_meta["band_mode"],
+                        stats_dict=m_meta.get("stats"),
+                        threshold=thr_u,
+                        tta_mode=tta_mode,
+                        min_component_pixels=min_component_pixels,
+                    )
+                    pm_i = calculate_patch_metrics(r_out["pred_mask"], gt_mask) if gt_mask is not None else None
+                    results_pair[slot] = (rec_i, thr_u, r_out, pm_i)
 
-            if gt_mask is not None:
-                pm_a, pm_b = results_pair["A"][3], results_pair["B"][3]
-                d1, d2, d3, d4 = st.columns(4)
-                d1.metric(f"{results_pair['A'][0]['Code']} F1 vs {results_pair['B'][0]['Code']}", f"{pm_a['f1']:.4f}", f"{pm_a['f1']-pm_b['f1']:+.4f}")
-                d2.metric(f"{results_pair['A'][0]['Code']} IoU vs {results_pair['B'][0]['Code']}", f"{pm_a['iou']:.4f}", f"{pm_a['iou']-pm_b['iou']:+.4f}")
-                d3.metric("False Alarms (FP)", f"{pm_a['fp']:,}", f"{pm_a['fp']-pm_b['fp']:+,} px", delta_color="inverse")
-                d4.metric("Missed Landslide (FN)", f"{pm_a['fn']:,}", f"{pm_a['fn']-pm_b['fn']:+,} px", delta_color="inverse")
+                if gt_mask is not None:
+                    pm_a, pm_b = results_pair["A"][3], results_pair["B"][3]
+                    d1, d2, d3, d4 = st.columns(4)
+                    d1.metric(f"{results_pair['A'][0]['Code']} F1 vs {results_pair['B'][0]['Code']}", f"{pm_a['f1']:.4f}", f"{pm_a['f1']-pm_b['f1']:+.4f}")
+                    d2.metric(f"{results_pair['A'][0]['Code']} IoU vs {results_pair['B'][0]['Code']}", f"{pm_a['iou']:.4f}", f"{pm_a['iou']-pm_b['iou']:+.4f}")
+                    d3.metric("False Alarms (FP)", f"{pm_a['fp']:,}", f"{pm_a['fp']-pm_b['fp']:+,} px", delta_color="inverse")
+                    d4.metric("Missed Landslide (FN)", f"{pm_a['fn']:,}", f"{pm_a['fn']-pm_b['fn']:+,} px", delta_color="inverse")
 
-            for col_panel, slot in [(cc1, "A"), (cc2, "B")]:
-                rec_i, thr_u, r_out, pm_i = results_pair[slot]
-                with col_panel:
-                    with st.container(border=True):
-                        st.markdown(f"**Model {slot}: {rec_i['Code']} ({rec_i['Model']})** &middot; `{rec_i['Band Mode']}` &middot; `t*={thr_u:.2f}`")
-                        if pm_i is not None:
-                            st.caption(
-                                f"F1: {pm_i['f1']:.4f} | Macro F1: {pm_i['macro_f1']:.4f} | IoU: {pm_i['iou']:.4f} | "
-                                f"P: {pm_i['precision']:.4f} | R: {pm_i['recall']:.4f}"
-                            )
+                for col_panel, slot in [(cc1, "A"), (cc2, "B")]:
+                    rec_i, thr_u, r_out, pm_i = results_pair[slot]
+                    with col_panel:
+                        with st.container(border=True):
+                            st.markdown(f"**Model {slot}: {rec_i['Code']} ({rec_i['Model']})** &middot; `{rec_i['Band Mode']}` &middot; `t*={thr_u:.2f}`")
+                            if pm_i is not None:
+                                st.caption(
+                                    f"F1: {pm_i['f1']:.4f} | Macro F1: {pm_i['macro_f1']:.4f} | IoU: {pm_i['iou']:.4f} | "
+                                    f"P: {pm_i['precision']:.4f} | R: {pm_i['recall']:.4f}"
+                                )
+                                render_image_figure(
+                                    build_spatial_error_map(rgb_vis, gt_mask, r_out["pred_mask"]),
+                                    f"{rec_i['Code']}: Spatial Error Map (TP/FP/FN)",
+                                )
+                            else:
+                                render_image_figure(
+                                    build_rgb_overlay(rgb_vis, r_out["pred_mask"]),
+                                    f"{rec_i['Code']}: Overlay ({r_out['area_info']['area_hectares']:.2f} Ha)",
+                                )
                             render_image_figure(
-                                build_spatial_error_map(rgb_vis, gt_mask, r_out["pred_mask"]),
-                                f"{rec_i['Code']}: Spatial Error Map (TP/FP/FN)",
+                                r_out["prob_map"],
+                                f"{rec_i['Code']}: Probability Heatmap [0-1]",
+                                cmap="inferno",
+                                vmin=0,
+                                vmax=1,
+                                colorbar=True,
                             )
-                        else:
-                            render_image_figure(
-                                build_rgb_overlay(rgb_vis, r_out["pred_mask"]),
-                                f"{rec_i['Code']}: Overlay ({r_out['area_info']['area_hectares']:.2f} Ha)",
-                            )
-                        render_image_figure(
-                            r_out["prob_map"],
-                            f"{rec_i['Code']}: Probability Heatmap [0-1]",
-                            cmap="inferno",
-                            vmin=0,
-                            vmax=1,
-                            colorbar=True,
-                        )
 
 # ================= TAB 3: BENCHMARK & SIGNIFICANCE =================
 with tab_bench:
@@ -1629,7 +2025,7 @@ with tab_bench:
         """
         <div class="ls-section-header">
             <h2>TestData Benchmark &amp; Statistical Significance</h2>
-            <span>800 Test Patches (13.1M px), TTA d4_4x, Locked Valid Threshold</span>
+            <span>800 Test Patches (13.1M px) &middot; 9 Configs x 3 Seeds (27 Runs) &middot; TTA d4_8x</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1639,59 +2035,160 @@ with tab_bench:
         """
         <div class="ls-highlight-grid">
             <div class="ls-hl-card primary">
-                <div class="ls-metric-label">Champion Model (E3)</div>
-                <div class="ls-metric-big">0.6865</div>
-                <div class="ls-metric-sub">Landslide F1 &middot; Macro F1 0.8401 &middot; IoU 0.5227</div>
+                <div class="ls-metric-label">Top Single Model (E3)</div>
+                <div class="ls-metric-big">0.6637</div>
+                <div class="ls-metric-sub">&plusmn; 0.0208 (3 seeds) &middot; Peak s42: 0.6877</div>
             </div>
             <div class="ls-hl-card">
-                <div class="ls-metric-label">Pixel Accuracy (E3 &amp; E5)</div>
-                <div class="ls-metric-big">98.75%</div>
-                <div class="ls-metric-sub">Across 13,107,200 test pixels</div>
+                <div class="ls-metric-label">Soft-Voting Ensemble (Top-3)</div>
+                <div class="ls-metric-big accent">0.6896</div>
+                <div class="ls-metric-sub">Morph &gt;=4px (raw 0.6893) &middot; Recall 0.7769</div>
             </div>
             <div class="ls-hl-card">
-                <div class="ls-metric-label">Highest Precision (E5)</div>
-                <div class="ls-metric-big accent">0.6859</div>
-                <div class="ls-metric-sub">ResU-Net 17ch &middot; 6.11 ms/patch</div>
+                <div class="ls-metric-label">Top Patch Detection (E4)</div>
+                <div class="ls-metric-big">0.8948</div>
+                <div class="ls-metric-sub">3-seed mean &middot; Peak run E7 s2024: 0.9012</div>
             </div>
             <div class="ls-hl-card">
                 <div class="ls-metric-label">Topography Ablation (A1)</div>
-                <div class="ls-metric-big">-3.58%</div>
-                <div class="ls-metric-sub">F1 drop without DEM &amp; Slope (p=0.000)</div>
+                <div class="ls-metric-big">-0.0401</div>
+                <div class="ls-metric-sub">Mean F1 drop vs E2 &middot; Patch Det -0.0623</div>
             </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    enriched_rows = []
+    mean_rows = []
+    best_rows = []
     for rank, r in enumerate(VERIFIED_BENCHMARK_RECORDS, start=1):
         macro_f1, pix_acc = compute_macro_and_acc(r)
-        enriched_rows.append({
-            "Rank": rank,
+        mean_rows.append({
+            "#": rank,
             "Code": r["Code"],
             "Model": r["Model"],
-            "Type": r["Type"],
-            "Band Mode": r["Band Mode"],
-            "Params (M)": r["Params (M)"],
-            "Latency (ms)": r["Latency (ms)"],
-            "t*": r["Threshold"],
-            "Test F1": r["Test F1"],
-            "Macro F1": macro_f1,
-            "Pixel Acc (%)": pix_acc,
-            "Test IoU": r["Test IoU"],
-            "Precision": r["Precision"],
-            "Recall": r["Recall"],
+            "Type": "TL" if r["Type"] == "Transfer Learning" else "Scratch",
+            "Bands": r["Band Mode"].split()[0],
+            "Params": r["Params (M)"],
+            "ms/p": r["MeanLat"],
+            "Mean F1": r["MeanF1"],
+            "F1 (+/- Std)": f"{r['MeanF1']:.4f} +/- {r['StdF1']:.4f}",
+            "Macro F1": r["MeanMacroF1"],
+            "Acc %": r["MeanAcc"],
+            "IoU": r["MeanIoU"],
+            "IoU (+/- Std)": f"{r['MeanIoU']:.4f} +/- {r['StdIoU']:.4f}",
+            "Prec": r["MeanPrec"],
+            "Recall": r["MeanRec"],
+            "Patch F1": r["MeanPatchF1"],
+            "Best Seed": f"s{r['BestSeed']} ({r['Test F1']:.4f})",
             "Experiment": r["Experiment"],
         })
-    df_verified = pd.DataFrame(enriched_rows)
+        best_rows.append({
+            "Code": r["Code"],
+            "Model": r["Model"],
+            "Seed": r["BestSeed"],
+            "Bands": r["Band Mode"].split()[0],
+            "ms/p": r["Latency (ms)"],
+            "t*": r["Threshold"],
+            "Test F1": r["Test F1"],
+            "Morph F1": r["Morph F1"],
+            "Macro F1": macro_f1,
+            "Acc %": pix_acc,
+            "IoU": r["Test IoU"],
+            "Prec": r["Precision"],
+            "Recall": r["Recall"],
+            "Patch F1": r["PatchDetF1"],
+        })
+    df_verified = pd.DataFrame(mean_rows)
+    df_best = pd.DataFrame(best_rows).sort_values("Test F1", ascending=False).reset_index(drop=True)
+    df_best.insert(0, "#", range(1, len(df_best) + 1))
 
     summary_csv = "outputs/benchmark_summary.csv"
     if os.path.exists(summary_csv):
         st.caption("Loaded live `outputs/benchmark_summary.csv` from local evaluation.")
         st.dataframe(pd.read_csv(summary_csv), use_container_width=True, hide_index=True)
     else:
-        st.caption("Verified Google Colab T4 TestData results (Seed 42). All 8 experiments exceed Macro F1 0.80.")
-        st.dataframe(df_verified.drop(columns=["Experiment"]), use_container_width=True, hide_index=True)
+        tbl_view = st.segmented_control(
+            "Leaderboard View:",
+            options=["Top 9 Configs (3-Seed Mean)", "Best Seed per Config (9)", "Top 9 Individual Runs (of 27)"],
+            default="Top 9 Configs (3-Seed Mean)",
+            label_visibility="collapsed",
+        ) or "Top 9 Configs (3-Seed Mean)"
+
+        if tbl_view == "Top 9 Configs (3-Seed Mean)":
+            st.caption(
+                "Verified Google Colab T4 TestData results across 3 seeds (42, 123, 2024), TTA d4_8x, synced with `benchmark_runs_raw.csv`. "
+                "All 9 experiments exceed Mean Macro F1 0.80."
+            )
+            st.dataframe(
+                df_verified.drop(columns=["Experiment", "Mean F1", "IoU"]),
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "#": st.column_config.NumberColumn("#", format="%d", width="small"),
+                    "Code": st.column_config.TextColumn("Code", width="small"),
+                    "Model": st.column_config.TextColumn("Model", width="medium"),
+                    "Type": st.column_config.TextColumn("Type", width="small"),
+                    "Bands": st.column_config.TextColumn("Bands", width="small"),
+                    "Params": st.column_config.NumberColumn("M", format="%.2f", width="small"),
+                    "ms/p": st.column_config.NumberColumn("ms", format="%.2f", width="small"),
+                    "F1 (+/- Std)": st.column_config.TextColumn("F1 (Mean +/- Std)", width="medium"),
+                    "Macro F1": st.column_config.NumberColumn("Macro F1", format="%.4f", width="small"),
+                    "Acc %": st.column_config.NumberColumn("Acc %", format="%.2f%%", width="small"),
+                    "IoU (+/- Std)": st.column_config.TextColumn("IoU (Mean +/- Std)", width="medium"),
+                    "Prec": st.column_config.NumberColumn("Prec", format="%.4f", width="small"),
+                    "Recall": st.column_config.NumberColumn("Recall", format="%.4f", width="small"),
+                    "Patch F1": st.column_config.NumberColumn("Patch F1", format="%.4f", width="small"),
+                    "Best Seed": st.column_config.TextColumn("Best Seed", width="small"),
+                },
+            )
+        elif tbl_view == "Best Seed per Config (9)":
+            st.caption("Top-performing seed checkpoint for each of the 9 configurations (ranked by TestData Landslide F1, TTA d4_8x).")
+            st.dataframe(
+                df_best,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "#": st.column_config.NumberColumn("#", format="%d", width="small"),
+                    "Code": st.column_config.TextColumn("Code", width="small"),
+                    "Model": st.column_config.TextColumn("Model", width="medium"),
+                    "Seed": st.column_config.NumberColumn("Seed", format="%d", width="small"),
+                    "Bands": st.column_config.TextColumn("Bands", width="small"),
+                    "ms/p": st.column_config.NumberColumn("ms", format="%.2f", width="small"),
+                    "t*": st.column_config.NumberColumn("t*", format="%.2f", width="small"),
+                    "Test F1": st.column_config.NumberColumn("Test F1", format="%.4f", width="small"),
+                    "Morph F1": st.column_config.NumberColumn("+Morph", format="%.4f", width="small"),
+                    "Macro F1": st.column_config.NumberColumn("Macro F1", format="%.4f", width="small"),
+                    "Acc %": st.column_config.NumberColumn("Acc %", format="%.2f%%", width="small"),
+                    "IoU": st.column_config.NumberColumn("IoU", format="%.4f", width="small"),
+                    "Prec": st.column_config.NumberColumn("Prec", format="%.4f", width="small"),
+                    "Recall": st.column_config.NumberColumn("Recall", format="%.4f", width="small"),
+                    "Patch F1": st.column_config.NumberColumn("Patch F1", format="%.4f", width="small"),
+                },
+            )
+        else:
+            st.caption("Top 9 highest-scoring individual `.pt` checkpoints out of all 27 trained runs (TTA d4_8x, TestData 800 patches).")
+            st.dataframe(
+                pd.DataFrame(TOP9_SINGLE_RUN_RECORDS),
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "#": st.column_config.NumberColumn("#", format="%d", width="small"),
+                    "Code": st.column_config.TextColumn("Code", width="small"),
+                    "Checkpoint": st.column_config.TextColumn("Checkpoint (.pt)", width="large"),
+                    "Seed": st.column_config.NumberColumn("Seed", format="%d", width="small"),
+                    "Bands": st.column_config.TextColumn("Bands", width="small"),
+                    "t*": st.column_config.NumberColumn("t*", format="%.2f", width="small"),
+                    "Val F1": st.column_config.NumberColumn("Val F1", format="%.4f", width="small"),
+                    "Test F1": st.column_config.NumberColumn("Test F1", format="%.4f", width="small"),
+                    "Macro F1": st.column_config.NumberColumn("Macro F1", format="%.4f", width="small"),
+                    "Acc %": st.column_config.NumberColumn("Acc %", format="%.2f%%", width="small"),
+                    "IoU": st.column_config.NumberColumn("IoU", format="%.4f", width="small"),
+                    "Prec": st.column_config.NumberColumn("Prec", format="%.4f", width="small"),
+                    "Recall": st.column_config.NumberColumn("Recall", format="%.4f", width="small"),
+                    "Patch F1": st.column_config.NumberColumn("Patch F1", format="%.4f", width="small"),
+                },
+            )
 
     bc1, bc2 = st.columns([1.32, 1.0], gap="medium")
     with bc1:
@@ -1704,13 +2201,13 @@ with tab_bench:
             ) or "F1 & IoU Ranking"
 
             if chart_mode == "F1 & IoU Ranking":
-                fig_b, ax_b = plt.subplots(figsize=(7.4, 4.5), facecolor="#FFFFFF")
+                fig_b, ax_b = plt.subplots(figsize=(7.6, 4.5), facecolor="#FFFFFF")
                 ax_b.set_facecolor("#FFFFFF")
                 x = np.arange(len(df_verified))
                 w = 0.27
                 b_mf1 = ax_b.bar(x - w, df_verified["Macro F1"], w, label="Macro F1 (2-Class)", color="#9CA3AF")
-                b_f1 = ax_b.bar(x, df_verified["Test F1"], w, label="Landslide F1", color="#111111")
-                b_iou = ax_b.bar(x + w, df_verified["Test IoU"], w, label="Landslide IoU", color="#B84A27")
+                b_f1 = ax_b.bar(x, df_verified["Mean F1"], w, label="Mean Landslide F1", color="#111111")
+                b_iou = ax_b.bar(x + w, df_verified["IoU"], w, label="Mean Landslide IoU", color="#B84A27")
                 for bars in (b_mf1, b_f1, b_iou):
                     for b in bars:
                         h = b.get_height()
@@ -1721,35 +2218,55 @@ with tab_bench:
                             textcoords="offset points",
                             ha="center",
                             va="bottom",
-                            fontsize=6.8,
+                            fontsize=6.4,
                             color="#111111",
                         )
-                ax_b.axhline(0.80, color="#B84A27", linestyle="--", linewidth=1.0, alpha=0.55, label="0.80 Reference")
+                ax_b.axhline(0.80, color="#B84A27", linestyle="--", linewidth=1.0, alpha=0.55, label="0.80 Ref")
                 ax_b.set_xticks(x)
-                ax_b.set_xticklabels(df_verified["Code"], fontsize=9.5, fontweight="bold")
-                ax_b.set_ylim(0.0, 0.96)
-                ax_b.set_ylabel("Score", fontsize=9.5, color="#525252")
-                ax_b.set_title("TestData Macro F1, Landslide F1 & IoU across 8 Experiments", fontsize=10, fontweight="bold", color="#111111")
+                ax_b.set_xticklabels(df_verified["Code"], fontsize=9.2, fontweight="bold")
+                ax_b.set_ylim(0.0, 0.99)
+                ax_b.set_ylabel("3-Seed Mean Score", fontsize=9.5, color="#525252")
+                ax_b.set_title("TestData Mean Macro F1, Landslide F1 & IoU (9 Configs, TTA d4_8x)", fontsize=9.8, fontweight="bold", color="#111111", pad=26)
                 ax_b.grid(axis="y", linestyle=":", alpha=0.5, color="#D2CCC0")
                 ax_b.spines["top"].set_visible(False)
                 ax_b.spines["right"].set_visible(False)
-                ax_b.legend(frameon=False, fontsize=8.0, ncol=2, loc="lower right")
+                ax_b.legend(
+                    frameon=True,
+                    facecolor="#F6F4EF",
+                    edgecolor="#E6E2D8",
+                    fontsize=7.6,
+                    ncol=4,
+                    loc="lower center",
+                    bbox_to_anchor=(0.5, 1.01),
+                )
                 plt.tight_layout()
                 st.pyplot(fig_b, use_container_width=True)
                 plt.close(fig_b)
             else:
-                fig_s, ax_s = plt.subplots(figsize=(7.4, 4.5), facecolor="#FFFFFF")
+                fig_s, ax_s = plt.subplots(figsize=(7.6, 4.5), facecolor="#FFFFFF")
                 ax_s.set_facecolor("#FFFFFF")
+                label_offsets = {
+                    "E3": (-42, 8),
+                    "E6": (-48, 8),
+                    "E2": (7, 5),
+                    "A2": (7, -11),
+                    "E7": (7, 5),
+                    "E5": (7, -10),
+                    "E4": (7, -11),
+                    "E1": (7, 4),
+                    "A1": (7, 4),
+                }
                 for _, row in df_verified.iterrows():
-                    col = "#B84A27" if row["Type"] == "Transfer Learning" else "#111111"
-                    sz = max(70, float(row["Params (M)"]) * 11)
-                    ax_s.scatter(row["Latency (ms)"], row["Test F1"], s=sz, color=col, alpha=0.88, edgecolors="#FFFFFF", linewidths=1.2)
+                    col = "#B84A27" if row["Type"] == "TL" else "#111111"
+                    sz = max(70, float(row["Params"]) * 11)
+                    ax_s.scatter(row["ms/p"], row["Mean F1"], s=sz, color=col, alpha=0.88, edgecolors="#FFFFFF", linewidths=1.2)
+                    ox, oy = label_offsets.get(row["Code"], (6, 5))
                     ax_s.annotate(
-                        f"{row['Code']} ({row['Test F1']:.3f})",
-                        (row["Latency (ms)"], row["Test F1"]),
+                        f"{row['Code']} ({row['Mean F1']:.3f})",
+                        (row["ms/p"], row["Mean F1"]),
                         textcoords="offset points",
-                        xytext=(6, 5),
-                        fontsize=8.3,
+                        xytext=(ox, oy),
+                        fontsize=8.1,
                         fontweight="bold",
                         color="#111111",
                     )
@@ -1757,15 +2274,24 @@ with tab_bench:
                     plt.Line2D([0], [0], marker="o", color="w", label="Transfer Learning", markerfacecolor="#B84A27", markersize=9),
                     plt.Line2D([0], [0], marker="o", color="w", label="From Scratch", markerfacecolor="#111111", markersize=9),
                 ]
-                ax_s.set_xlabel("Inference Latency per Patch on T4 GPU (ms, lower is faster)", fontsize=9.2, color="#525252")
-                ax_s.set_ylabel("TestData Landslide F1-Score", fontsize=9.2, color="#525252")
-                ax_s.set_title("Accuracy vs Speed Trade-off (bubble size = Params M)", fontsize=10, fontweight="bold", color="#111111")
-                ax_s.set_xlim(0, 44)
-                ax_s.set_ylim(0.60, 0.705)
+                ax_s.set_xlabel("Mean Inference Latency per Patch on T4 GPU (ms, lower is faster)", fontsize=9.2, color="#525252")
+                ax_s.set_ylabel("3-Seed Mean TestData F1-Score", fontsize=9.2, color="#525252")
+                ax_s.set_title("Accuracy vs Speed Trade-off (9 Configs, bubble size = Params M)", fontsize=9.8, fontweight="bold", color="#111111", pad=22)
+                ax_s.set_xlim(0, 39)
+                ax_s.set_ylim(0.598, 0.680)
                 ax_s.grid(True, linestyle=":", alpha=0.55, color="#D2CCC0")
                 ax_s.spines["top"].set_visible(False)
                 ax_s.spines["right"].set_visible(False)
-                ax_s.legend(handles=legend_pts, frameon=False, fontsize=8.8, loc="lower right")
+                ax_s.legend(
+                    handles=legend_pts,
+                    frameon=True,
+                    facecolor="#F6F4EF",
+                    edgecolor="#E6E2D8",
+                    fontsize=8.4,
+                    ncol=2,
+                    loc="lower center",
+                    bbox_to_anchor=(0.5, 1.01),
+                )
                 plt.tight_layout()
                 st.pyplot(fig_s, use_container_width=True)
                 plt.close(fig_s)
@@ -1773,10 +2299,10 @@ with tab_bench:
     with bc2:
         with st.container(border=True):
             sel_cm_exp = st.selectbox(
-                "Inspect Confusion Matrix:",
+                "Inspect Best-Seed Confusion Matrix:",
                 [r["Experiment"] for r in VERIFIED_BENCHMARK_RECORDS],
                 index=0,
-                format_func=lambda k: RECORD_BY_EXP[k]["Label"],
+                format_func=lambda k: f"{RECORD_BY_EXP[k]['Label']} [s{RECORD_BY_EXP[k]['BestSeed']}]",
             )
             cm_level = st.segmented_control(
                 "Matrix Granularity:",
@@ -1786,7 +2312,7 @@ with tab_bench:
             ) or "Pixel-Level (13.1M px)"
 
             rec = RECORD_BY_EXP[sel_cm_exp]
-            rep_json = os.path.join("outputs", f"{sel_cm_exp}_s42", "analysis", "evaluation_report.json")
+            rep_json = os.path.join("outputs", f"{sel_cm_exp}_s{rec['BestSeed']}", "analysis", "evaluation_report.json")
             live_patch_det = None
             if os.path.exists(rep_json):
                 try:
@@ -1802,95 +2328,93 @@ with tab_bench:
                     fp=rec["FP"],
                     fn=rec["FN"],
                     tp=rec["TP"],
-                    title=f"TestData Matrix ({rec['Code']}: {rec['Model']})",
+                    title=f"TestData Matrix ({rec['Code']} s{rec['BestSeed']}: {rec['Model']})",
                     subtitle=f"800 patches (13.1M px) | F1={rec['Test F1']:.4f} | IoU={rec['Test IoU']:.4f}",
-                    figsize=(5.2, 4.25),
+                    figsize=(5.2, 4.05),
                     unit="px",
                 )
                 st.pyplot(fig_cm_test, use_container_width=True)
                 plt.close(fig_cm_test)
-                if sel_cm_exp in ("e6_smp_segformer_mitb2_spectral17", "a1_resunet_12ch", "a2_resunet_bce") and not os.path.exists(rep_json):
-                    st.caption("Counts derived from exact TestData Precision/Recall (247,531 positive GT pixels).")
+                st.caption(f"Exact pixel counts for best seed s{rec['BestSeed']} (13,107,200 test px, TTA=d4_8x, t*={rec['Threshold']:.2f}).")
             else:
-                if live_patch_det is not None:
+                pcm_src = live_patch_det
+                if pcm_src is not None:
                     fig_pcm = plot_confusion_matrix(
-                        tn=live_patch_det["tn"],
-                        fp=live_patch_det["fp"],
-                        fn=live_patch_det["fn"],
-                        tp=live_patch_det["tp"],
-                        title=f"Patch-Level Matrix ({rec['Code']}: {rec['Model']})",
-                        subtitle=f"{live_patch_det['n_patches']} patches | F1={live_patch_det['f1']:.4f} | Acc={live_patch_det['accuracy']*100:.2f}%",
-                        figsize=(5.2, 4.25),
+                        tn=pcm_src["tn"],
+                        fp=pcm_src["fp"],
+                        fn=pcm_src["fn"],
+                        tp=pcm_src["tp"],
+                        title=f"Patch-Level Matrix ({rec['Code']} s{rec['BestSeed']})",
+                        subtitle=f"{pcm_src['n_patches']} patches | F1={pcm_src['f1']:.4f} | Acc={pcm_src['accuracy']*100:.2f}%",
+                        figsize=(5.2, 4.05),
                         unit="patches",
                     )
                     st.pyplot(fig_pcm, use_container_width=True)
                     plt.close(fig_pcm)
                 else:
-                    st.info(
-                        f"Full 800-patch counts load automatically from `outputs/{sel_cm_exp}_s42/analysis/evaluation_report.json` "
-                        "after running Colab Cell 6 (~3 min, zero retraining)."
+                    vp = rec["PatchCM"]
+                    fig_pcm = plot_confusion_matrix(
+                        tn=vp["tn"],
+                        fp=vp["fp"],
+                        fn=vp["fn"],
+                        tp=vp["tp"],
+                        title=f"Patch-Level Matrix ({rec['Code']} s{vp['seed']}: {rec['Model']})",
+                        subtitle=f"{vp['n']} patches | TTA={vp['tta']} | F1={vp['f1']:.4f} | Acc={vp['acc']:.2f}%",
+                        figsize=(5.2, 4.05),
+                        unit="patches",
                     )
-                    sample_imgs = sorted(glob.glob(os.path.join("samples", "img", "*.h5")))
-                    if sel_cm_exp in checkpoint_map and sample_imgs:
-                        if st.button(f"Run Patch Matrix on {len(sample_imgs)} Built-in Samples", key="btn_mini_pm", use_container_width=True):
-                            m_obj, m_dev, m_meta = load_model_cached(checkpoint_map[sel_cm_exp])
-                            thr_u = float(m_meta.get("optimal_threshold", rec["Threshold"]) or rec["Threshold"])
-                            p_tp = p_fp = p_fn = p_tn = 0
-                            for sip in sample_imgs:
-                                smp = os.path.join("samples", "mask", os.path.basename(sip).replace("image_", "mask_"))
-                                if not os.path.exists(smp):
-                                    continue
-                                r_im, r_mk = read_h5_image_and_mask(sip, smp)
-                                out = predict_single_patch(
-                                    m_obj, r_im, m_dev,
-                                    band_mode=m_meta["band_mode"],
-                                    stats_dict=m_meta.get("stats"),
-                                    threshold=thr_u,
-                                    tta_mode="none",
-                                    min_component_pixels=4,
-                                )
-                                gt_has = bool(r_mk.sum() >= 1)
-                                pr_has = bool(out["pred_mask"].sum() >= 4)
-                                if pr_has and gt_has:
-                                    p_tp += 1
-                                elif pr_has and not gt_has:
-                                    p_fp += 1
-                                elif not pr_has and gt_has:
-                                    p_fn += 1
-                                else:
-                                    p_tn += 1
-                            fig_mini = plot_confusion_matrix(
-                                tn=p_tn, fp=p_fp, fn=p_fn, tp=p_tp,
-                                title=f"Built-in Samples Patch Matrix ({rec['Code']})",
-                                subtitle=f"N={p_tp+p_fp+p_fn+p_tn} real patches | t*={thr_u:.2f}",
-                                figsize=(5.0, 4.0),
-                                unit="patches",
-                            )
-                            st.pyplot(fig_mini, use_container_width=True)
-                            plt.close(fig_mini)
+                    st.pyplot(fig_pcm, use_container_width=True)
+                    plt.close(fig_pcm)
+                    st.caption(f"Verified from Google Drive `evaluation_report.json` (best seed s{vp['seed']}, >= 4 px, TTA={vp['tta']}).")
 
+    st.markdown(
+        """
+        <div class="ls-section-header">
+            <h2>Soft-Voting Ensemble (Top-3 Mixed-Channel)</h2>
+            <span>E3 s42 (0.45) + E6 s42 (0.30) + E5 s42 (0.25) | TTA d4_8x | locked t* = 0.40</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     ens_json = "outputs/ensemble_top3/ensemble_report.json"
+    ens_show = VERIFIED_ENSEMBLE_RECORD
+    ens_source_note = "Verified from Google Drive `outputs/ensemble_top3/ensemble_report.json` (800 TestData patches, TTA d4_8x, zero retraining)."
     if os.path.exists(ens_json):
         try:
             with open(ens_json, "r", encoding="utf-8") as fe:
                 ens_data = json.load(fe)
             em = ens_data.get("test_tta_tuned") or ens_data.get("valid_tta_tuned")
+            emm = ens_data.get("test_tta_morph") or em
             ep = ens_data.get("test_patch_detection") or ens_data.get("valid_patch_detection")
             if em:
-                st.markdown("#### Soft-Voting Ensemble Results (`src/ensemble.py`)")
-                ec1, ec2, ec3, ec4 = st.columns(4)
-                ec1.metric("Ensemble Landslide F1", f"{em['f1']:.4f}")
-                ec2.metric("Ensemble Macro F1", f"{em['macro_f1']:.4f}")
-                ec3.metric("Pixel Accuracy", f"{em['accuracy']*100:.2f}%")
-                ec4.metric("Patch Det F1", f"{ep['f1']:.4f}" if ep else "N/A")
+                ens_show = {
+                    "test_f1": em["f1"],
+                    "test_morph_f1": emm["f1"],
+                    "macro_f1": em["macro_f1"],
+                    "pixel_acc_pct": em["accuracy"] * 100.0,
+                    "iou": em["iou"],
+                    "recall": em["recall"],
+                    "precision": em["precision"],
+                    "patch_f1": ep["f1"] if ep else 0.0,
+                    "patch_acc_pct": ep["accuracy"] * 100.0 if ep else 0.0,
+                }
+                ens_source_note = "Loaded live from local `outputs/ensemble_top3/ensemble_report.json`."
         except Exception:
             pass
+    with st.container(border=True):
+        ec1, ec2, ec3, ec4, ec5 = st.columns(5)
+        ec1.metric("Landslide F1 (TTA)", f"{ens_show['test_f1']:.4f}", f"{ens_show['test_f1'] - 0.6877:+.4f} vs E3 s42")
+        ec2.metric("F1 + Morph (>=4px)", f"{ens_show['test_morph_f1']:.4f}", f"{ens_show['test_morph_f1'] - 0.6877:+.4f} vs E3 s42")
+        ec3.metric("Macro F1 / Acc", f"{ens_show['macro_f1']:.4f}", f"{ens_show['pixel_acc_pct']:.2f}% px")
+        ec4.metric("IoU / Recall", f"{ens_show['iou']:.4f}", f"R={ens_show['recall']:.4f}")
+        ec5.metric("Patch Det (800p)", f"{ens_show['patch_f1']:.4f}", f"Acc {ens_show['patch_acc_pct']:.2f}%")
+        st.caption(ens_source_note)
 
     st.markdown(
         """
         <div class="ls-section-header">
             <h2>Paired Wilcoxon Signed-Rank Statistical Significance</h2>
-            <span>N=536 positive TestData patches vs E3 (SegFormer 14ch)</span>
+            <span>N=536 positive TestData patches vs E3 (SegFormer 14ch, s42) &middot; TTA d4_8x</span>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1900,10 +2424,31 @@ with tab_bench:
         st.dataframe(pd.read_csv(sig_csv), use_container_width=True, hide_index=True)
     else:
         st.caption(
-            "Global/Micro F1 weights larger landslide scars proportionally (where E3 SegFormer excels: 0.6865), "
-            "whereas Delta Mean Patch F1 weights every patch equally (where full-resolution CNN skips in E5 are competitive on tiny scars)."
+            "Global/Micro F1 weights larger landslide scars proportionally (where E3 s42 excels: 0.6877), "
+            "whereas Delta Mean Patch F1 weights every patch equally (where full-resolution CNN and SSL4EO skips achieve higher recall on smaller scars)."
         )
-        st.dataframe(pd.DataFrame(VERIFIED_WILCOXON_RECORDS), use_container_width=True, hide_index=True)
+        st.dataframe(
+            pd.DataFrame(VERIFIED_WILCOXON_RECORDS),
+            use_container_width=True,
+            hide_index=True,
+            column_config={
+                "Reference (Best)": st.column_config.TextColumn("Reference", width="medium"),
+                "Compared Model": st.column_config.TextColumn("Compared Model", width="medium"),
+                "Positive Patches (N)": st.column_config.NumberColumn("N", format="%d", width="small"),
+                "Delta Mean Patch F1": st.column_config.NumberColumn("Delta Patch F1", format="%+.4f", width="small"),
+                "Wilcoxon p-value": st.column_config.NumberColumn("p-value", format="%.6f", width="small"),
+                "Significant (p<0.05)": st.column_config.TextColumn("Sig. (p<0.05)", width="small"),
+            },
+        )
+
+    colab_bar = os.path.join("assets", "comparisons", "benchmark_comparison_9model.png")
+    colab_curves = os.path.join("assets", "comparisons", "all_models_learning_curves.png")
+    if os.path.exists(colab_bar) or os.path.exists(colab_curves):
+        with st.expander("Colab Training Curves & 9-Model Benchmark Plots"):
+            if os.path.exists(colab_bar):
+                st.image(colab_bar, caption="Grouped 3-Seed Mean Benchmark Comparison (9 Experiments, TTA=d4_8x)", use_container_width=True)
+            if os.path.exists(colab_curves):
+                st.image(colab_curves, caption="Training & Validation Learning Curves across Completed Runs", use_container_width=True)
 
     hist_csvs = sorted(glob.glob("outputs/**/history.csv", recursive=True))
     if hist_csvs:
@@ -1924,12 +2469,45 @@ with tab_docs:
         unsafe_allow_html=True,
     )
     fw_df = pd.DataFrame([
-        {"Comparison Type": "1. Architecture (14ch)", "Models Compared": "E1 vs E2 vs E3 vs E4", "Question Answered": "Which backbone (CNN scratch vs Transformer TL vs Geospatial SSL) generalizes best on identical 14ch input?"},
-        {"Comparison Type": "2. Spectral Indices", "Models Compared": "E2 vs E5, E3 vs E6", "Question Answered": "Do NDVI, NDWI, and BSI (17ch) improve F1/Precision for both scratch CNN and pretrained Transformer?"},
-        {"Comparison Type": "3. Ablation Study", "Models Compared": "E2 vs A1, E2 vs A2", "Question Answered": "How much do ALOS PALSAR DEM/Slope (+3.58% F1) and Batch Dice Loss (+7.05% Recall) contribute?"},
-        {"Comparison Type": "4. Qualitative Hero & Compute", "Models Compared": "All 8 models (Best, Moderate, Hard)", "Question Answered": "Where do TP/FP/FN occur visually, and what is the F1 vs latency (ms/patch) trade-off?"},
+        {"Comparison Type": "1. Architecture (14ch)", "Models Compared": "E1 vs E2 vs E3 vs E4", "Question Answered": "Which backbone (CNN scratch vs Transformer TL vs Geospatial SSL) generalizes best across 3 seeds on identical 14ch input?"},
+        {"Comparison Type": "2. Spectral Indices", "Models Compared": "E2/E5, E3/E6, E4/E7", "Question Answered": "Do NDVI, NDWI, and BSI (17ch) improve F1, Precision, or Patch Detection across CNN, ViT, and SSL4EO backbones?"},
+        {"Comparison Type": "3. Ablation Study", "Models Compared": "E2 vs A1, E2 vs A2", "Question Answered": "How much do ALOS PALSAR DEM/Slope (+0.0401 Mean F1) and Batch Dice Loss (+0.0499 Mean Recall) contribute?"},
+        {"Comparison Type": "4. Qualitative Hero & Compute", "Models Compared": "All 9 models (Best, Moderate, Hard)", "Question Answered": "Where do TP/FP/FN occur visually, and what is the 3-seed F1 vs latency (ms/patch) trade-off?"},
     ])
-    st.dataframe(fw_df, use_container_width=True, hide_index=True)
+    st.dataframe(
+        fw_df,
+        use_container_width=True,
+        hide_index=True,
+        column_config={
+            "Comparison Type": st.column_config.TextColumn("Tier", width="small"),
+            "Models Compared": st.column_config.TextColumn("Models", width="small"),
+            "Question Answered": st.column_config.TextColumn("Scientific Question Answered", width="large"),
+        },
+    )
+
+    st.markdown(
+        """
+        <div class="ls-section-header">
+            <h2>Complete 9-Model Architecture Specifications</h2>
+            <span>Exact encoder stages, bottleneck, decoder, pretraining &amp; loss (E1-E7, A1, A2)</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+    arch_rows = [
+        {
+            "Code": RECORD_BY_EXP[ek]["Code"],
+            "Architecture": RECORD_BY_EXP[ek]["Arch"],
+            "Bands": RECORD_BY_EXP[ek]["Band Mode"].split()[0],
+            "Encoder": RECORD_BY_EXP[ek]["Encoder"],
+            "Bottleneck": RECORD_BY_EXP[ek]["Bottleneck"],
+            "Decoder": RECORD_BY_EXP[ek]["Decoder"],
+            "Loss": RECORD_BY_EXP[ek]["Loss"],
+            "Params": f"{RECORD_BY_EXP[ek]['ExactParams']:,}",
+        }
+        for ek in ALL9_CANONICAL_ORDER
+    ]
+    st.dataframe(pd.DataFrame(arch_rows), use_container_width=True, hide_index=True)
 
     st.markdown(
         """
@@ -1943,16 +2521,24 @@ with tab_docs:
     st.markdown(
         """
         - **Primary Reference (Scopus Q1):** Ghorbanzadeh et al. (2022), *Landslide4Sense: Reference Benchmark Data and Deep Learning Models for Landslide Detection*, IEEE TGRS Vol. 60 ([Zenodo Dataset](https://zenodo.org/records/10463239)).
-        - **Split Sizes (Paired 128x128 .h5):** `TrainData = 3,799` | `ValidData = 245` | `TestData = 800` (13,107,200 pixels; ~1.89% positive landslide class).
+        - **Split Sizes (Paired 128x128 .h5):** `TrainData = 3,799` | `ValidData = 245` | `TestData = 800` (13,107,200 pixels; 247,531 positive; ~1.89% landslide class).
         - **Pretrained Transfer Learning Sources:**
           - **SMP SegFormer (`MiT-B2`, E3 & E6):** [`smp-hub/mit_b2.imagenet`](https://huggingface.co/smp-hub/mit_b2.imagenet) (ImageNet-1K pretrained Mix Transformer; [Xie et al., 2021](https://arxiv.org/abs/2105.15203)).
-          - **TorchGeo `SSL4EO-S12 ResNet-50` (E4):** [`torchgeo/resnet50_sentinel2_all_moco`](https://huggingface.co/torchgeo/resnet50_sentinel2_all_moco) (self-supervised MoCo v2 on ~3M Sentinel-2 13-band patches; [Wang et al., 2023](https://arxiv.org/abs/2211.07044)).
-          - **Trained Project Weights Hub:** [`ahmaddidan/landslide4u-models`](https://huggingface.co/ahmaddidan/landslide4u-models) (8 `.pt` checkpoints, 467.6 MB total).
-        - **Training Configuration:** `AdamW` (`weight_decay=1e-4`), `batch_size=16`, `lr=5e-4` (scratch, 80 epochs / 19,040 iters) or `lr=4e-4` with differential LR `0.25x`/`0.20x` (transfer learning, 60 epochs / 14,280 iters), Linear Warmup + Cosine Annealing, `BCE + Batch Dice Loss`, AMP `fp16`, D4 spatial augmentation, TTA `d4_4x`, and validation-locked threshold tuning (`t*`).
+          - **TorchGeo `SSL4EO-S12 ResNet-50` (E4 & E7):** [`torchgeo/resnet50_sentinel2_all_moco`](https://huggingface.co/torchgeo/resnet50_sentinel2_all_moco) (self-supervised MoCo v2 on ~3M Sentinel-2 13-band patches; [Wang et al., 2023](https://arxiv.org/abs/2211.07044)).
+          - **Trained Project Weights Hub:** [`ahmaddidan/landslide4u-models`](https://huggingface.co/ahmaddidan/landslide4u-models) (27 `.pt` checkpoints via Git LFS, 1.86 GB total; loaded on demand per selected model).
+        - **Training Configuration:** 3 random seeds (`42, 123, 2024`), `AdamW` (`weight_decay=1e-4`), `batch_size=16`, `lr=5e-4` (scratch, 80 epochs / 19,040 iters) or `lr=4e-4` with differential LR `0.25x`/`0.20x` (transfer learning, 60 epochs / 14,280 iters), Linear Warmup + Cosine Annealing, `BCE + Batch Dice Loss`, AMP `fp16`, D4 spatial augmentation, TTA `d4_8x`, and validation-locked threshold tuning (`t*`).
         """
     )
 
-    st.markdown("#### 17-Channel Input Specification")
+    st.markdown(
+        """
+        <div class="ls-section-header">
+            <h2>17-Channel Input Specification</h2>
+            <span>12 Sentinel-2 Optical + 2 ALOS PALSAR + 3 Engineered Indices</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
     band_df = pd.DataFrame({
         "Index": list(range(14)) + [14, 15, 16],
         "Channel": BAND_NAMES_14 + SPECTRAL_INDEX_NAMES,

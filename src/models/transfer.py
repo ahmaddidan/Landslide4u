@@ -26,6 +26,8 @@ def build_smp_model(
     out_channels: int = 1,
     decoder_dropout: float = 0.1,
 ) -> nn.Module:
+    """Instantiates an SMP segmentation model (`decoder_dropout` is kept for API symmetry;
+    SMP Segformer uses its built-in default decoder configuration for checkpoint stability)."""
     try:
         import segmentation_models_pytorch as smp
     except ImportError as exc:

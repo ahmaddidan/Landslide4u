@@ -34,7 +34,18 @@ DEFAULT_CONFIGS = [
     "configs/e3_smp_segformer_mitb2.yaml",
     "configs/e4_torchgeo_ssl4eo_unet.yaml",
     "configs/e5_resunet_spectral17.yaml",
+    "configs/e6_smp_segformer_mitb2_spectral17.yaml",
+    "configs/e7_torchgeo_ssl4eo_spectral17.yaml",
+    "configs/a1_resunet_12ch.yaml",
+    "configs/a2_resunet_bce.yaml",
 ]
+
+
+def _df_to_markdown_safe(df: pd.DataFrame) -> str:
+    try:
+        return df.to_markdown(index=False)
+    except ImportError:
+        return "```text\n" + df.to_string(index=False) + "\n```"
 
 
 def run_benchmark(
@@ -153,15 +164,15 @@ def run_benchmark(
     df_summary.to_csv(summary_csv, index=False)
 
     md_text = "# Landslide4Sense Multi-Model Benchmark Summary\n\n"
-    md_text += df_summary.to_markdown(index=False) + "\n\n"
+    md_text += _df_to_markdown_safe(df_summary) + "\n\n"
 
     # Run paired Wilcoxon signed-rank statistical significance test when >= 2 experiments exist
     df_sig = _compute_statistical_significance(df_raw, output_dir=output_dir)
     if df_sig is not None and len(df_sig) > 0:
         md_text += "## Statistical Significance (Paired Wilcoxon Signed-Rank Test on Positive Patches)\n\n"
-        md_text += df_sig.to_markdown(index=False) + "\n\n"
+        md_text += _df_to_markdown_safe(df_sig) + "\n\n"
 
-    md_text += "## Raw Run Records\n\n" + df_raw.to_markdown(index=False) + "\n"
+    md_text += "## Raw Run Records\n\n" + _df_to_markdown_safe(df_raw) + "\n"
     with open(summary_md, "w", encoding="utf-8") as f:
         f.write(md_text)
 
@@ -330,6 +341,7 @@ def _generate_hero_comparison(
             model_predictions=model_preds,
             title=f"Multi-Model Qualitative Comparison — {target_split} Patch #{best_patch['id']} (TTA={tta_mode})",
             save_path=hero_path,
+            max_cols=6 if len(model_preds) >= 9 else 5,
         )
         plt.close(fig)
         print(f"[*] Exported Multi-Model Hero Comparison Figure to: {hero_path}")

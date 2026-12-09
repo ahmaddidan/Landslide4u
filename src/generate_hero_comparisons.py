@@ -1,7 +1,8 @@
 """
 Generates publication-grade All-Model & Research-Group Qualitative Hero Comparison
-figures (RGB | Ground Truth | TP/FP/FN Spatial Error Maps) across all 8 trained
-Landslide4Sense checkpoints (E1-E6, A1, A2).
+figures (RGB | Ground Truth | TP/FP/FN Spatial Error Maps) across all 9 trained
+Landslide4Sense checkpoints (E1-E7, A1, A2), preferring each experiment's best seed
+from the 3-seed (42, 123, 2024) TTA=d4_8x benchmark.
 
 Loads one checkpoint at a time so generation runs cleanly on both Google Colab GPU
 and standard CPU laptops. Saves static PNGs to `assets/comparisons/` for instant
@@ -28,28 +29,51 @@ from src.metrics import calculate_patch_metrics
 from src.analysis import plot_multi_model_comparison
 
 ALL_MODEL_SPECS = [
-    ("e1_unet", "E1: U-Net\n(all14, scratch)"),
-    ("e2_resunet", "E2: ResU-Net\n(all14, scratch)"),
-    ("e3_smp_segformer_mitb2", "E3: SegFormer MiT-B2\n(all14, TL)"),
-    ("e4_torchgeo_ssl4eo_unet", "E4: TorchGeo SSL4EO\n(all14, TL)"),
-    ("e5_resunet_spectral17", "E5: ResU-Net\n(spectral17, scratch)"),
-    ("e6_smp_segformer_mitb2_spectral17", "E6: SegFormer MiT-B2\n(spectral17, TL)"),
-    ("a1_resunet_12ch", "A1: ResU-Net\n(12ch, no DEM/Slope)"),
-    ("a2_resunet_bce", "A2: ResU-Net\n(all14, BCE-only)"),
+    ("e1_unet", "E1: U-Net\n(all14, s123)"),
+    ("e2_resunet", "E2: ResU-Net\n(all14, s2024)"),
+    ("e3_smp_segformer_mitb2", "E3: SegFormer MiT-B2\n(all14, s42)"),
+    ("e4_torchgeo_ssl4eo_unet", "E4: TorchGeo SSL4EO\n(all14, s2024)"),
+    ("e5_resunet_spectral17", "E5: ResU-Net\n(spectral17, s123)"),
+    ("e6_smp_segformer_mitb2_spectral17", "E6: SegFormer MiT-B2\n(spectral17, s42)"),
+    ("e7_torchgeo_ssl4eo_spectral17", "E7: TorchGeo SSL4EO\n(spectral17, s42)"),
+    ("a1_resunet_12ch", "A1: ResU-Net\n(12ch, s123)"),
+    ("a2_resunet_bce", "A2: ResU-Net\n(BCE-only, s2024)"),
 ]
+
+BEST_SEEDS = {
+    "e1_unet": 123,
+    "e2_resunet": 2024,
+    "e3_smp_segformer_mitb2": 42,
+    "e4_torchgeo_ssl4eo_unet": 2024,
+    "e5_resunet_spectral17": 123,
+    "e6_smp_segformer_mitb2_spectral17": 42,
+    "e7_torchgeo_ssl4eo_spectral17": 42,
+    "a1_resunet_12ch": 123,
+    "a2_resunet_bce": 2024,
+}
 
 RESEARCH_GROUPS = {
     "arch_14ch": (
         "Architecture Comparison (14ch Baseline vs Transfer Learning)",
         ["e1_unet", "e2_resunet", "e3_smp_segformer_mitb2", "e4_torchgeo_ssl4eo_unet"],
+        6,
     ),
     "spectral_17ch": (
         "Feature Engineering Comparison (14ch vs 17ch + NDVI/NDWI/BSI)",
-        ["e2_resunet", "e5_resunet_spectral17", "e3_smp_segformer_mitb2", "e6_smp_segformer_mitb2_spectral17"],
+        [
+            "e2_resunet",
+            "e5_resunet_spectral17",
+            "e3_smp_segformer_mitb2",
+            "e6_smp_segformer_mitb2_spectral17",
+            "e4_torchgeo_ssl4eo_unet",
+            "e7_torchgeo_ssl4eo_spectral17",
+        ],
+        4,
     ),
     "ablation": (
         "Ablation Study (Full ResU-Net vs No DEM/Slope vs BCE-only)",
         ["e2_resunet", "a1_resunet_12ch", "a2_resunet_bce"],
+        5,
     ),
 }
 
@@ -62,7 +86,10 @@ DEFAULT_PATCHES = [
 
 
 def _resolve_checkpoint(exp_key: str, weights_dir: str) -> str:
+    seed = BEST_SEEDS.get(exp_key, 42)
     candidates = [
+        os.path.join(weights_dir, f"{exp_key}_s{seed}_best.pt"),
+        os.path.join("outputs", f"{exp_key}_s{seed}", "best_model.pt"),
         os.path.join(weights_dir, f"{exp_key}_s42_best.pt"),
         os.path.join("outputs", f"{exp_key}_s42", "best_model.pt"),
     ]
@@ -75,7 +102,7 @@ def _resolve_checkpoint(exp_key: str, weights_dir: str) -> str:
 def generate_all_comparisons(
     weights_dir: str = "weights",
     output_dir: str = "assets/comparisons",
-    tta_mode: str = "d4_4x",
+    tta_mode: str = "d4_8x",
     min_component_pixels: int = 4,
     dpi: int = 200,
 ):
@@ -146,17 +173,20 @@ def generate_all_comparisons(
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
-    # Export All-8 Hero Grids (2x5) for each showcase patch
+    # Export All-N Hero Grids (2x6 for 9 models, 2x5 for 8 models) for each showcase patch
+    n_models = len(available_specs)
+    grid_cols = 6 if n_models >= 9 else 5
+    prefix = f"hero_all{n_models}"
     for slug, raw_img, gt_mask, title_label in loaded_patches:
         ordered_preds = [preds_by_patch[slug][k] for k, _, _ in available_specs]
-        out_png = os.path.join(output_dir, f"hero_all8_{slug}.png")
+        out_png = os.path.join(output_dir, f"{prefix}_{slug}.png")
         fig = plot_multi_model_comparison(
             raw_img_14ch=raw_img,
             gt_mask=gt_mask,
             model_predictions=ordered_preds,
-            title=f"All-8 Models Qualitative Comparison: {title_label} (TTA={tta_mode}, Morph>={min_component_pixels}px)",
+            title=f"All-{n_models} Models Qualitative Comparison: {title_label} (TTA={tta_mode}, Morph>={min_component_pixels}px)",
             save_path=out_png,
-            max_cols=5,
+            max_cols=grid_cols,
             dpi=dpi,
         )
         plt.close(fig)
@@ -164,14 +194,16 @@ def generate_all_comparisons(
 
         metrics_summary[slug] = {
             "title": title_label,
-            "image_file": f"hero_all8_{slug}.png",
+            "image_file": f"{prefix}_{slug}.png",
+            "n_models": n_models,
+            "tta_mode": tta_mode,
             "models": {k: preds_by_patch[slug][k]["metrics"] for k, _, _ in available_specs},
         }
 
-    # Export Focused Research-Group 1-row Hero Figures on flagship TestData #636
+    # Export Focused Research-Group Hero Figures on flagship TestData #636
     if "test_636_best" in preds_by_patch:
         slug, raw_img, gt_mask, title_label = next(p for p in loaded_patches if p[0] == "test_636_best")
-        for g_slug, (g_title, keys) in RESEARCH_GROUPS.items():
+        for g_slug, (g_title, keys, g_cols) in RESEARCH_GROUPS.items():
             grp_preds = [preds_by_patch[slug][k] for k in keys if k in preds_by_patch[slug]]
             if len(grp_preds) >= 2:
                 out_g = os.path.join(output_dir, f"hero_group_{g_slug}_test636.png")
@@ -181,7 +213,7 @@ def generate_all_comparisons(
                     model_predictions=grp_preds,
                     title=f"{g_title}: {title_label} (TTA={tta_mode})",
                     save_path=out_g,
-                    max_cols=6,
+                    max_cols=g_cols,
                     dpi=dpi,
                 )
                 plt.close(fig_g)
@@ -194,10 +226,10 @@ def generate_all_comparisons(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Generate All-8 & Research-Group Hero Comparison PNGs")
+    parser = argparse.ArgumentParser(description="Generate All-9 & Research-Group Hero Comparison PNGs")
     parser.add_argument("--weights-dir", type=str, default="weights")
     parser.add_argument("--output-dir", type=str, default="assets/comparisons")
-    parser.add_argument("--tta", type=str, default="d4_4x", choices=["none", "d4_4x", "d4_8x"])
+    parser.add_argument("--tta", type=str, default="d4_8x", choices=["none", "d4_4x", "d4_8x"])
     parser.add_argument("--min-pixels", type=int, default=4)
     parser.add_argument("--dpi", type=int, default=200)
     args = parser.parse_args()

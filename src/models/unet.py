@@ -1,6 +1,6 @@
 import torch
 import torch.nn as nn
-from typing import List
+from typing import List, Optional
 
 
 class DoubleConv(nn.Module):
@@ -32,11 +32,13 @@ class UNet(nn.Module):
         self,
         in_channels: int = 14,
         out_channels: int = 1,
-        features: List[int] = [32, 64, 128, 256],
+        features: Optional[List[int]] = None,
         bottleneck_dim: int = 512,
         dropout: float = 0.1,
     ):
         super().__init__()
+        if features is None:
+            features = [32, 64, 128, 256]
         self.in_channels = in_channels
         self.out_channels = out_channels
 

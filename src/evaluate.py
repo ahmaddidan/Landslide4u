@@ -193,18 +193,28 @@ def export_visual_analysis(
     threshold: float = 0.5,
     tta_mode: str = "d4_4x",
     max_samples: int = 4,
+    precomputed_probs: Optional[List[np.ndarray]] = None,
 ):
     """
     Scores all landslide-positive patches (gt_mask >= 20 px) and automatically exports:
       - Top-K Best Cases (`*_best_case_rank*_id*.png`)
       - Top-K Failure Cases (`*_failure_case_rank*_id*.png`)
       - Multi-Band Spectral & Topographic Diagnostics on the hardest failure case
+    Reuses `precomputed_probs` when provided to avoid redundant full-split TTA inference.
     Falls back to exporting first `max_samples` predictions when masks are unavailable.
     """
     os.makedirs(output_dir, exist_ok=True)
     model.eval()
     saved_paths = []
     use_amp = (device.type == "cuda")
+    probs_flat = np.concatenate(precomputed_probs, axis=0) if precomputed_probs else None
+
+    def _get_prob_map(patch_idx: int) -> np.ndarray:
+        if probs_flat is not None and patch_idx < probs_flat.shape[0]:
+            return probs_flat[patch_idx, 0]
+        img_tensor, _ = dataset[patch_idx]
+        x = img_tensor.unsqueeze(0).to(device)
+        return predict_with_tta(model, x, tta_mode=tta_mode, use_amp=use_amp)[0, 0].cpu().numpy()
 
     if dataset.has_masks:
         scored = []
@@ -218,9 +228,7 @@ def export_visual_analysis(
             if gt_mask.sum() < 20:
                 continue
 
-            img_tensor, _ = dataset[idx]
-            x = img_tensor.unsqueeze(0).to(device)
-            prob_map = predict_with_tta(model, x, tta_mode=tta_mode, use_amp=use_amp)[0, 0].cpu().numpy()
+            prob_map = _get_prob_map(idx)
             pred_mask = (prob_map >= threshold).astype(np.float32)
             pm = calculate_patch_metrics(pred_mask, gt_mask)
             scored.append((pm["f1"], idx, info["id"]))
@@ -243,9 +251,7 @@ def export_visual_analysis(
         for case_type, rank, f1_val, idx, sample_id in export_plan:
             info = dataset.samples[idx]
             raw_img, gt_mask = _read_raw_h5(info["img"], info["mask"])
-            img_tensor, _ = dataset[idx]
-            x = img_tensor.unsqueeze(0).to(device)
-            prob_map = predict_with_tta(model, x, tta_mode=tta_mode, use_amp=use_amp)[0, 0].cpu().numpy()
+            prob_map = _get_prob_map(idx)
             pred_mask = (prob_map >= threshold).astype(np.float32)
 
             label_tag = "BEST CASE" if case_type == "best_case" else "FAILURE CASE"
@@ -374,11 +380,21 @@ def evaluate_checkpoint(
             )
             plt.close(fig_t)
 
-        # Persist optimal threshold back into checkpoint for web app & deployment
+        # Atomically persist optimal threshold back into checkpoint for web app & deployment
         chkpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
         if isinstance(chkpt, dict) and "model_state_dict" in chkpt:
             chkpt["optimal_threshold"] = optimal_threshold
-            torch.save(chkpt, checkpoint_path)
+            tmp_path = f"{checkpoint_path}.tmp"
+            try:
+                torch.save(chkpt, tmp_path)
+                os.replace(tmp_path, checkpoint_path)
+            except Exception:
+                if os.path.exists(tmp_path):
+                    try:
+                        os.remove(tmp_path)
+                    except OSError:
+                        pass
+                raise
 
     val_metrics_tta_morph4 = compute_metrics_from_arrays(
         val_probs_tta, val_targs, threshold=optimal_threshold, min_component_pixels=4
@@ -481,6 +497,7 @@ def evaluate_checkpoint(
 
         target_ds = test_ds if (len(test_ds) > 0 and test_ds.has_masks) else valid_ds
         target_name = "TestData" if target_ds is test_ds else "ValidData"
+        target_probs = test_probs_tta if target_ds is test_ds else val_probs_tta
         saved_figs.extend(
             export_visual_analysis(
                 model=model,
@@ -491,6 +508,7 @@ def evaluate_checkpoint(
                 threshold=optimal_threshold,
                 tta_mode=tta_mode,
                 max_samples=max_plot_samples,
+                precomputed_probs=target_probs,
             )
         )
         print(f"[*] Exported {len(saved_figs)} confusion matrix, best/failure case & diagnostic plots to {analysis_dir}")

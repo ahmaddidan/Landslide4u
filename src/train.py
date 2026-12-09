@@ -346,7 +346,7 @@ def train(
 
     best_chkpt_path = os.path.join(exp_dir, "best_model.pt")
     latest_chkpt_path = os.path.join(exp_dir, "latest_checkpoint.pt")
-    legacy_chkpt_path = os.path.join(base_out, "checkpoints", f"{exp_name}_best.pt")
+    legacy_chkpt_path = os.path.join(base_out, "checkpoints", f"{exp_name}_s{seed}_best.pt")
     csv_log_path = os.path.join(exp_dir, "history.csv")
 
     start_epoch = 1
@@ -408,9 +408,16 @@ def train(
     if start_epoch > epochs:
         print(f"[*] Experiment already completed ({epochs}/{epochs} epochs). Returning best checkpoint.")
         return {
+            "experiment": exp_name,
+            "model_name": model_cfg.get("name"),
+            "band_mode": band_mode,
+            "in_channels": in_channels,
+            "seed": seed,
+            "epochs_completed": len(history) or epochs,
             "exp_dir": exp_dir,
             "best_checkpoint": best_chkpt_path,
             "best_f1": best_f1,
+            "best_val_f1": best_f1,
             "best_epoch": best_epoch,
             "history_csv": csv_log_path,
         }
