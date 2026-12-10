@@ -155,16 +155,16 @@ Seluruh eksperimen mencakup **4 keluarga arsitektur** (2 *from scratch*, 2 *tran
 
 ![3-Seed Mean Multi-Model Benchmark Comparison (9 Experiments, TTA=d4_8x)](assets/comparisons/benchmark_comparison_9model.png)
 
-![Qualitative Hero Comparison on TestData Patch #636](assets/comparisons/hero_all8_test_636_best.png)
+![All-9 Models Qualitative Hero Comparison on TestData Patch #636 (TTA=d4_8x)](assets/comparisons/hero_all9_test_636_best.png)
 
 Figur PNG resolusi tinggi beserta metadata JSON tersimpan di [`assets/comparisons/`](assets/comparisons/) mengikuti **kerangka perbandingan 4 tingkat**:
 
 | Tingkat | Kelompok | Fokus Analisis | File Figur |
 |---|---|---|---|
 | **1. Arsitektur (`14ch`)** | `E1` vs `E2` vs `E3` vs `E4` | Scratch CNN vs Residual CNN vs ImageNet ViT vs SSL4EO | `hero_group_arch_14ch_test636.png` |
-| **2. Fitur Spektral** | `E2` vs `E5`, `E3` vs `E6`, `E4` vs `E7` | Efek `NDVI/NDWI/BSI` (`17ch`) pada CNN, ViT, & SSL4EO | `hero_group_spectral_17ch_test636.png` |
+| **2. Fitur Spektral** | `E2` vs `E5`, `E3` vs `E6`, `E4` vs `E7` | Efek `NDVI/NDWI/BSI` (`17ch`) pada CNN, ViT, & SSL4EO (`2×4`) | `hero_group_spectral_17ch_test636.png` |
 | **3. Studi Ablasi** | `E2` vs `A1` vs `A2` | Kontribusi `DEM/Slope` dan *Batch Dice Loss* | `hero_group_ablation_test636.png` |
-| **4. Multi-Kasus & Grafik 9-Model** | 9 *best-seed* (`#799`, `d4_8x`) + 4 showcase (`#636`, `#165`, `#3`, `#788`) + bar chart & kurva belajar 27 run | Perbandingan kualitatif (*Clear / Large / Moderate / Hard / Cloudy*) dan stabilitas pelatihan | `hero_9model_colab_d4_8x.png`, `hero_all8_*.png`, `benchmark_comparison_9model.png`, `all_models_learning_curves.png` |
+| **4. Multi-Kasus `All-9` & Grafik** | 9 *best-seed* (`2×6`, `d4_8x`) pada 4 showcase (`#636`, `#165`, `#3`, `#788`) + `#799` (*Cloudy*) + bar chart & kurva belajar 27 run | Perbandingan kualitatif dan stabilitas pelatihan | `hero_all9_*.png`, `hero_9model_colab_d4_8x.png`, `benchmark_comparison_9model.png`, `all_models_learning_curves.png` |
 
 ---
 
