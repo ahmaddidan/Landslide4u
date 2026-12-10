@@ -178,6 +178,19 @@ Figur PNG resolusi tinggi beserta metadata JSON tersimpan di [`assets/comparison
 
 ---
 
+## Dokumentasi, Materi Pembelajaran & Presentasi (`docs/`)
+
+Seluruh dokumen teknis, modul pembelajaran, slide presentasi, dan naskah pembicara tersedia langsung di folder [`docs/`](docs/) (dibangun dari hasil terverifikasi 27 run `TTA = d4_8x` dan kode sumber aktual):
+
+| Berkas | Format | Cakupan Utama |
+|---|---:|---|
+| [`Landslide4Sense_Technical_Guidebook.pdf`](docs/Landslide4Sense_Technical_Guidebook.pdf) | 20 hal. · PDF | Panduan teknis pengguna & developer: akses live cloud, instalasi lokal, HF *Gated access* / `HF_TOKEN`, skema HDF5 `.h5`, panduan Masthead/Sidebar & Tab 1–4 bergambar, matriks 9 YAML, skema 9-key `.pt`, resep CLI, 4 SOP, & 10 troubleshooting. |
+| [`Landslide4Sense_Learning_Material_Basic_to_Expert.pdf`](docs/Landslide4Sense_Learning_Material_Basic_to_Expert.pdf) | 39 hal. · PDF | Modul ajar zero-to-expert (Level 0 → 5): dasar penginderaan jauh & 52:1 *imbalance*, bedah lengkap 4 keluarga model (*From Scratch* vs *Transfer Learning*) beserta dimensi tensor & kode PyTorch *verbatim*, matematika loss/optimasi, D₄ TTA, audit penuh 27 run, Wilcoxon `N = 536`, Ensemble `0.6896`, *failure analysis* `#799`, glosarium 24 istilah, & kuis 10 soal. |
+| [`Landslide4Sense_Presentation.pptx`](docs/Landslide4Sense_Presentation.pptx) | 22 slide · 16:9 | Deck presentasi *editable* (`python-pptx`) dengan figur resolusi tinggi, bedah kode model, hasil 27 run, ablasi, Pareto & Wilcoxon, Ensemble, analisis kualitatif, showcase web app, roadmap, serta **Speaker Notes** tertanam pada setiap slide. |
+| [`Landslide4Sense_Speaker_Script_and_QA.pdf`](docs/Landslide4Sense_Speaker_Script_and_QA.pdf) | 14 hal. · PDF | Panduan presenter 15 menit (plus *fast-track* 10 menit): naskah narasi lisan *verbatim* per slide dengan penunjuk visual & transisi, *runbook* Live Demo 2 menit + rencana cadangan offline, *Key Numbers Cheat Sheet* 1 halaman siap cetak, & 18 Q&A dosen penguji. |
+
+---
+
 ## Struktur Repositori
 
 ```text
@@ -186,6 +199,7 @@ Landslide4u/
 ├── app/streamlit_app.py          # Aplikasi web interaktif (9 model, on-demand HF sync)
 ├── assets/comparisons/           # Figur Hero Comparison PNG + hero_metrics_summary.json
 ├── configs/                      # 9 konfigurasi YAML eksperimen (e1–e7, a1, a2)
+├── docs/                         # Guidebook PDF, Learning Material PDF, Presentasi PPTX, & Speaker Script PDF
 ├── notebooks/Train_Colab.ipynb   # Pipeline training, evaluasi, upload HF & ensemble (Colab T4)
 ├── samples/                      # 6 patch asli Landslide4Sense (.h5): 3 Valid + 3 Test
 ├── src/

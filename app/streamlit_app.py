@@ -135,6 +135,12 @@ st.markdown(
             color: var(--ls-ink);
             line-height: 1.52;
             font-variant-numeric: tabular-nums;
+            overflow-wrap: break-word;
+        }
+        .ls-side-spec .ls-file-val {
+            font-size: 9.1px;
+            letter-spacing: -0.02em;
+            overflow-wrap: anywhere;
         }
         .ls-side-spec strong {
             color: var(--ls-ink-muted);
@@ -347,7 +353,9 @@ st.markdown(
             padding: 14px 16px;
         }
         .ls-hl-card .ls-metric-label {
-            min-height: 30px;
+            font-size: 9.5px;
+            letter-spacing: 0.03em;
+            min-height: 26px;
             display: flex;
             align-items: flex-start;
         }
@@ -1339,7 +1347,7 @@ st.sidebar.markdown(
         <strong>PRETRAIN</strong> {sel_rec['Pretrain']}<br>
         <strong>LOSS</strong> {sel_rec['Loss']}<br>
         <strong>TRAIN</strong> {sel_rec['Schedule']}<br>
-        <strong>FILE</strong> {active_weight_name}
+        <strong>FILE</strong> <span class="ls-file-val">{active_weight_name}</span>
     </div>
     """,
     unsafe_allow_html=True,

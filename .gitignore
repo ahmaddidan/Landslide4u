@@ -26,6 +26,11 @@ weights/
 *.onnx
 *.ckpt
 
+# Local secrets & environment variables (NEVER commit tokens)
+.streamlit/secrets.toml
+.env
+.env.*
+
 # Jupyter & OS
 .ipynb_checkpoints/
 .DS_Store
