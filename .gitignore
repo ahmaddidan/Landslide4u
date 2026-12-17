@@ -1,5 +1,6 @@
-# Python & Bytecode
+# Python, Tests & Bytecode
 __pycache__/
+.pytest_cache/
 *.py[cod]
 *$py.class
 .venv/
@@ -30,6 +31,9 @@ weights/
 .streamlit/secrets.toml
 .env
 .env.*
+
+# Local presentation deck (kept locally, not pushed to GitHub)
+*.pptx
 
 # Jupyter & OS
 .ipynb_checkpoints/

@@ -61,10 +61,10 @@ def build_spatial_error_map(
     alpha: float = 0.72,
 ) -> np.ndarray:
     """
-    Generates an RGB-blended Spatial Error Analysis Map:
-      - True Positive  (TP: Pred=1, GT=1) -> Bright Green  (0.10, 0.90, 0.25)
-      - False Positive (FP: Pred=1, GT=0) -> Bright Red    (0.95, 0.15, 0.15)
-      - False Negative (FN: Pred=0, GT=1) -> Bright Yellow (1.00, 0.85, 0.05)
+    Generates a colorblind-safe RGB-blended Spatial Error Analysis Map over Sentinel-2 imagery:
+      - True Positive  (TP: Pred=1, GT=1) -> Electric Cyan  #00E5FF (0.00, 0.90, 1.00)
+      - False Positive (FP: Pred=1, GT=0) -> Vivid Amber    #FFB703 (1.00, 0.72, 0.01)
+      - False Negative (FN: Pred=0, GT=1) -> Hot Magenta    #FF2A6D (1.00, 0.16, 0.43)
       - True Negative  (TN: Pred=0, GT=0) -> Slightly dimmed RGB background
     """
     gt = gt_mask >= 0.5
@@ -74,13 +74,13 @@ def build_spatial_error_map(
     fp = pr & (~gt)
     fn = (~pr) & gt
 
-    # Dim RGB background slightly so error classes stand out sharply
+    # Dim RGB background slightly so error classes stand out sharply over green canopy
     canvas = np.clip(rgb_vis * 0.65, 0.0, 1.0)
 
     colors = {
-        "tp": (tp, (0.10, 0.92, 0.25)),
-        "fp": (fp, (0.96, 0.15, 0.15)),
-        "fn": (fn, (1.00, 0.86, 0.05)),
+        "tp": (tp, (0.00, 0.90, 1.00)),
+        "fp": (fp, (1.00, 0.72, 0.01)),
+        "fn": (fn, (1.00, 0.16, 0.43)),
     }
     for _, (mask_region, col) in colors.items():
         if mask_region.any():
@@ -144,9 +144,9 @@ def plot_spatial_error_panel(
             fontweight="bold",
         )
         legend_handles = [
-            mpatches.Patch(color=(0.10, 0.92, 0.25), label=f"TP ({pm['tp']:,})"),
-            mpatches.Patch(color=(0.96, 0.15, 0.15), label=f"FP ({pm['fp']:,})"),
-            mpatches.Patch(color=(1.00, 0.86, 0.05), label=f"FN ({pm['fn']:,})"),
+            mpatches.Patch(color=(0.00, 0.90, 1.00), label=f"TP ({pm['tp']:,})"),
+            mpatches.Patch(color=(1.00, 0.72, 0.01), label=f"FP ({pm['fp']:,})"),
+            mpatches.Patch(color=(1.00, 0.16, 0.43), label=f"FN ({pm['fn']:,})"),
         ]
         axes[4].legend(handles=legend_handles, loc="lower right", fontsize=7.5, framealpha=0.85)
     else:
@@ -201,8 +201,8 @@ def plot_multiband_diagnostics(
     axes[1, 0].axis("off")
     plt.colorbar(im_bsi, ax=axes[1, 0], fraction=0.046, pad=0.04)
 
-    im_dem = axes[1, 1].imshow(dem, cmap="terrain")
-    axes[1, 1].set_title("ALOS PALSAR DEM (Elevation)", fontweight="bold")
+    im_dem = axes[1, 1].imshow(dem, cmap="cividis")
+    axes[1, 1].set_title("ALOS PALSAR DEM (Elevation · Cividis)", fontweight="bold")
     axes[1, 1].axis("off")
     plt.colorbar(im_dem, ax=axes[1, 1], fraction=0.046, pad=0.04)
 
@@ -414,10 +414,10 @@ def plot_multi_model_comparison(
 
     if has_gt:
         legend_handles = [
-            mpatches.Patch(color=(0.10, 0.92, 0.25), label="True Positive (Correct Landslide)"),
-            mpatches.Patch(color=(0.96, 0.15, 0.15), label="False Positive (False Alarm)"),
-            mpatches.Patch(color=(1.00, 0.86, 0.05), label="False Negative (Missed Landslide)"),
-            mpatches.Patch(facecolor="none", edgecolor="#B84A27", linewidth=2.0, label="Top F1 on Patch"),
+            mpatches.Patch(color=(0.00, 0.90, 1.00), label="True Positive (Correct Landslide)"),
+            mpatches.Patch(color=(1.00, 0.72, 0.01), label="False Positive (False Alarm)"),
+            mpatches.Patch(color=(1.00, 0.16, 0.43), label="False Negative (Missed Landslide)"),
+            mpatches.Patch(facecolor="none", edgecolor="#C2410C", linewidth=2.0, label="Top F1 on Patch"),
         ]
         fig.legend(
             handles=legend_handles,
@@ -425,8 +425,8 @@ def plot_multi_model_comparison(
             ncol=4,
             fontsize=8.8,
             frameon=True,
-            edgecolor="#E6E2D8",
-            facecolor="#F6F4EF",
+            edgecolor="#E2E8F0",
+            facecolor="#F8FAFC",
             bbox_to_anchor=(0.5, 0.014),
         )
         bottom_margin = 0.075 if n_rows > 1 else 0.115

@@ -3,6 +3,7 @@ Evaluation Engine with Test-Time Augmentation (TTA), Validation Threshold Tuning
 TestData Scoring, Probability Heatmaps, & Spatial Error Analysis Maps (TP / FP / FN).
 """
 
+import logging
 import os
 import sys
 
@@ -392,8 +393,8 @@ def evaluate_checkpoint(
                 if os.path.exists(tmp_path):
                     try:
                         os.remove(tmp_path)
-                    except OSError:
-                        pass
+                    except OSError as rm_err:
+                        logging.getLogger(__name__).debug("Failed cleaning temp checkpoint %s: %s", tmp_path, rm_err)
                 raise
 
     val_metrics_tta_morph4 = compute_metrics_from_arrays(

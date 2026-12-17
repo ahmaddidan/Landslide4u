@@ -24,8 +24,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import torch
 
-from src.inference import load_model_from_checkpoint, predict_single_patch
-from src.metrics import calculate_patch_metrics
+from src.inference import load_model_from_checkpoint, predict_single_patch, remove_small_components
+from src.metrics import calculate_patch_metrics, compute_landslide_area
 from src.analysis import plot_multi_model_comparison
 
 ALL_MODEL_SPECS = [
@@ -81,8 +81,24 @@ DEFAULT_PATCHES = [
     ("test_636_best", "samples/img/image_test_636.h5", "samples/mask/mask_test_636.h5", "TestData Patch #636 (Clear Scar, 6.14 Ha)"),
     ("test_165_large", "samples/img/image_test_165.h5", "samples/mask/mask_test_165.h5", "TestData Patch #165 (Large Event, 19.53 Ha)"),
     ("valid_3_moderate", "samples/img/image_3.h5", "samples/mask/mask_3.h5", "ValidData Patch #3 (Moderate Case, 9.17 Ha)"),
-    ("test_788_hard", "samples/img/image_test_788.h5", "samples/mask/mask_test_788.h5", "TestData Patch #788 (Hard Failure Case, 1.37 Ha)"),
+    ("valid_6_moderate", "samples/img/image_6.h5", "samples/mask/mask_6.h5", "ValidData Patch #6 (Multi-Scar Moderate, 9.73 Ha)"),
+    ("valid_4_hard", "samples/img/image_4.h5", "samples/mask/mask_4.h5", "ValidData Patch #4 (Fragmented Terrain, 4.30 Ha)"),
+    ("test_788_hard", "samples/img/image_test_788.h5", "samples/mask/mask_test_788.h5", "TestData Patch #788 (Subtle Hard Case, 1.37 Ha)"),
 ]
+
+RESEARCH_GROUP_PATCHES = [
+    ("test_636_best", "test636"),
+    ("test_165_large", "test165"),
+    ("valid_4_hard", "valid4"),
+]
+
+# Top-3 Mixed-Channel Soft-Voting Ensemble (verified weights & ValidData-locked t* = 0.40)
+ENSEMBLE_WEIGHTS = {
+    "e3_smp_segformer_mitb2": 0.45,
+    "e6_smp_segformer_mitb2_spectral17": 0.30,
+    "e5_resunet_spectral17": 0.25,
+}
+ENSEMBLE_THRESHOLD = 0.40
 
 
 def _resolve_checkpoint(exp_key: str, weights_dir: str) -> str:
@@ -134,6 +150,7 @@ def generate_all_comparisons(
 
     # Predict one model at a time across all loaded patches (low RAM footprint)
     preds_by_patch = {slug: {} for slug, _, _, _ in loaded_patches}
+    probs_for_ens = {slug: {} for slug, _, _, _ in loaded_patches}
     metrics_summary = {}
 
     for key, label, cp in available_specs:
@@ -151,6 +168,8 @@ def generate_all_comparisons(
                 tta_mode=tta_mode,
                 min_component_pixels=min_component_pixels,
             )
+            if key in ENSEMBLE_WEIGHTS:
+                probs_for_ens[slug][key] = res["prob_map"].astype(np.float32)
             pm = calculate_patch_metrics(res["pred_mask"], gt_mask)
             preds_by_patch[slug][key] = {
                 "name": label,
@@ -163,6 +182,10 @@ def generate_all_comparisons(
                     "precision": round(pm["precision"], 4),
                     "recall": round(pm["recall"], 4),
                     "accuracy_pct": round(pm["accuracy"] * 100.0, 2),
+                    "tp": int(pm["tp"]),
+                    "fp": int(pm["fp"]),
+                    "fn": int(pm["fn"]),
+                    "tn": int(pm["tn"]),
                     "pred_area_ha": round(res["area_info"]["area_hectares"], 2),
                     "gt_area_ha": round(pm["gt_area_ha"], 2),
                     "threshold": round(thr, 2),
@@ -173,18 +196,52 @@ def generate_all_comparisons(
         if device.type == "cuda":
             torch.cuda.empty_cache()
 
-    # Export All-N Hero Grids (2x6 for 9 models, 2x5 for 8 models) for each showcase patch
+    # Compute verified Top-3 Soft-Voting Ensemble (0.45 E3 + 0.30 E6 + 0.25 E5) for symmetrical 12-panel (2x6) grid
+    for slug, _, gt_mask, _ in loaded_patches:
+        if all(k in probs_for_ens[slug] for k in ENSEMBLE_WEIGHTS):
+            ens_prob = sum(w * probs_for_ens[slug][k] for k, w in ENSEMBLE_WEIGHTS.items())
+            ens_mask = (ens_prob >= ENSEMBLE_THRESHOLD).astype(np.float32)
+            if min_component_pixels > 1:
+                ens_mask = remove_small_components(ens_mask, min_pixels=min_component_pixels)
+            pm_e = calculate_patch_metrics(ens_mask, gt_mask)
+            area_e = compute_landslide_area(ens_mask)
+            preds_by_patch[slug]["ensemble_top3"] = {
+                "name": "ENS: Soft-Voting Top-3\n(E3+E6+E5, mixed)",
+                "pred_mask": ens_mask,
+                "threshold": ENSEMBLE_THRESHOLD,
+                "metrics": {
+                    "f1": round(pm_e["f1"], 4),
+                    "macro_f1": round(pm_e["macro_f1"], 4),
+                    "iou": round(pm_e["iou"], 4),
+                    "precision": round(pm_e["precision"], 4),
+                    "recall": round(pm_e["recall"], 4),
+                    "accuracy_pct": round(pm_e["accuracy"] * 100.0, 2),
+                    "tp": int(pm_e["tp"]),
+                    "fp": int(pm_e["fp"]),
+                    "fn": int(pm_e["fn"]),
+                    "tn": int(pm_e["tn"]),
+                    "pred_area_ha": round(area_e["area_hectares"], 2),
+                    "gt_area_ha": round(pm_e["gt_area_ha"], 2),
+                    "threshold": ENSEMBLE_THRESHOLD,
+                },
+            }
+
+    # Export All-N + Top-3 Ensemble Hero Grids (symmetrical 2x6 = 12 panels for 9 models + Ensemble)
     n_models = len(available_specs)
     grid_cols = 6 if n_models >= 9 else 5
     prefix = f"hero_all{n_models}"
     for slug, raw_img, gt_mask, title_label in loaded_patches:
         ordered_preds = [preds_by_patch[slug][k] for k, _, _ in available_specs]
+        has_ens = "ensemble_top3" in preds_by_patch[slug]
+        if has_ens:
+            ordered_preds.append(preds_by_patch[slug]["ensemble_top3"])
         out_png = os.path.join(output_dir, f"{prefix}_{slug}.png")
+        ens_lbl = " + Top-3 Ensemble" if has_ens else ""
         fig = plot_multi_model_comparison(
             raw_img_14ch=raw_img,
             gt_mask=gt_mask,
             model_predictions=ordered_preds,
-            title=f"All-{n_models} Models Qualitative Comparison: {title_label} (TTA={tta_mode}, Morph>={min_component_pixels}px)",
+            title=f"All-{n_models} Models{ens_lbl} Qualitative Comparison: {title_label} (TTA={tta_mode}, Morph>={min_component_pixels}px)",
             save_path=out_png,
             max_cols=grid_cols,
             dpi=dpi,
@@ -192,21 +249,28 @@ def generate_all_comparisons(
         plt.close(fig)
         print(f"  [SAVED] {out_png} ({os.path.getsize(out_png) / 1024:.1f} KB)")
 
+        m_out = {k: preds_by_patch[slug][k]["metrics"] for k, _, _ in available_specs}
+        if has_ens:
+            m_out["ensemble_top3"] = preds_by_patch[slug]["ensemble_top3"]["metrics"]
         metrics_summary[slug] = {
             "title": title_label,
             "image_file": f"{prefix}_{slug}.png",
             "n_models": n_models,
+            "has_ensemble": has_ens,
             "tta_mode": tta_mode,
-            "models": {k: preds_by_patch[slug][k]["metrics"] for k, _, _ in available_specs},
+            "models": m_out,
         }
 
-    # Export Focused Research-Group Hero Figures on flagship TestData #636
-    if "test_636_best" in preds_by_patch:
-        slug, raw_img, gt_mask, title_label = next(p for p in loaded_patches if p[0] == "test_636_best")
+    # Export Focused Research-Group Hero Figures across 3 contrasting terrain patches
+    patch_lookup = {p[0]: p for p in loaded_patches}
+    for p_slug, p_short in RESEARCH_GROUP_PATCHES:
+        if p_slug not in patch_lookup:
+            continue
+        slug, raw_img, gt_mask, title_label = patch_lookup[p_slug]
         for g_slug, (g_title, keys, g_cols) in RESEARCH_GROUPS.items():
             grp_preds = [preds_by_patch[slug][k] for k in keys if k in preds_by_patch[slug]]
             if len(grp_preds) >= 2:
-                out_g = os.path.join(output_dir, f"hero_group_{g_slug}_test636.png")
+                out_g = os.path.join(output_dir, f"hero_group_{g_slug}_{p_short}.png")
                 fig_g = plot_multi_model_comparison(
                     raw_img_14ch=raw_img,
                     gt_mask=gt_mask,

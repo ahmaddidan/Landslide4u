@@ -1,4 +1,4 @@
-# Landslide4Sense — Multi-Model Semantic Segmentation
+# Landsense4u: Segmentasi Longsor Multi-Spektral Citra Satelit
 
 [![Live Demo](https://img.shields.io/badge/Streamlit-Live_App-111111?style=flat-square&logo=streamlit&logoColor=white)](https://landslide4u.streamlit.app)
 [![Model Hub](https://img.shields.io/badge/Hugging_Face-27_Checkpoints-B84A27?style=flat-square&logo=huggingface&logoColor=white)](https://huggingface.co/ahmaddidan/landslide4u-models)
@@ -6,9 +6,9 @@
 [![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.2+-EE4C2C?style=flat-square&logo=pytorch&logoColor=white)](https://pytorch.org/)
 
-Segmentasi semantik tingkat piksel untuk deteksi tanah longsor (*landslide detection*) pada citra satelit multispektral **Sentinel-2** dan topografi **ALOS PALSAR** menggunakan benchmark **Landslide4Sense** (*Ghorbanzadeh et al., 2022, IEEE TGRS*).
+**Landsense4u** adalah sistem segmentasi semantik tingkat piksel (*semantic segmentation*) untuk deteksi area tanah longsor pada citra satelit multispektral **Sentinel-2** dan topografi **ALOS PALSAR** menggunakan benchmark **Landslide4Sense** (*Ghorbanzadeh et al., 2022, IEEE TGRS*).
 
-Pipeline dirancang modular (`src/`, `configs/`, `notebooks/`, `app/`) agar pelatihan multi-seed di Google Colab (T4 GPU) dan inferensi web Streamlit memakai arsitektur serta prapemrosesan yang identik (*zero training-serving skew*). Seluruh eksperimen dijalankan penuh pada **9 konfigurasi × 3 seed (`42, 123, 2024`) = 27 model terlatih** ditambah **Soft-Voting Ensemble Top-3**.
+Proyek ini dikembangkan sebagai **Tugas Akhir Mata Kuliah Deep Learning** di Program Studi **Teknik Geofisika, Institut Teknologi Sumatera (ITERA)** oleh **Ahmad Didane Setyawan Putra** (`NIM 123120094`). Seluruh eksperimen dijalankan penuh pada **9 konfigurasi × 3 seed (`42, 123, 2024`) = 27 model terlatih** ditambah **Soft-Voting Ensemble Top-3**.
 
 - **Web App:** https://landslide4u.streamlit.app
 - **Model Hub:** https://huggingface.co/ahmaddidan/landslide4u-models *(27 checkpoint `.pt` via Git LFS, total 1,86 GB)*
@@ -161,20 +161,26 @@ Figur PNG resolusi tinggi beserta metadata JSON tersimpan di [`assets/comparison
 
 | Tingkat | Kelompok | Fokus Analisis | File Figur |
 |---|---|---|---|
-| **1. Arsitektur (`14ch`)** | `E1` vs `E2` vs `E3` vs `E4` | Scratch CNN vs Residual CNN vs ImageNet ViT vs SSL4EO | `hero_group_arch_14ch_test636.png` |
-| **2. Fitur Spektral** | `E2` vs `E5`, `E3` vs `E6`, `E4` vs `E7` | Efek `NDVI/NDWI/BSI` (`17ch`) pada CNN, ViT, & SSL4EO (`2×4`) | `hero_group_spectral_17ch_test636.png` |
-| **3. Studi Ablasi** | `E2` vs `A1` vs `A2` | Kontribusi `DEM/Slope` dan *Batch Dice Loss* | `hero_group_ablation_test636.png` |
-| **4. Multi-Kasus `All-9` & Grafik** | 9 *best-seed* (`2×6`, `d4_8x`) pada 4 showcase (`#636`, `#165`, `#3`, `#788`) + `#799` (*Cloudy*) + bar chart & kurva belajar 27 run | Perbandingan kualitatif dan stabilitas pelatihan | `hero_all9_*.png`, `hero_9model_colab_d4_8x.png`, `benchmark_comparison_9model.png`, `all_models_learning_curves.png` |
+| **1. Arsitektur (`14ch`)** | `E1` vs `E2` vs `E3` vs `E4` | Scratch CNN vs Residual CNN vs ImageNet ViT vs SSL4EO pada 3 medan (`#636`, `#165`, `#4`) | `hero_group_arch_14ch_*.png` |
+| **2. Fitur Spektral** | `E2` vs `E5`, `E3` vs `E6`, `E4` vs `E7` | Efek `NDVI/NDWI/BSI` (`17ch`) pada CNN, ViT, & SSL4EO lintas 3 medan | `hero_group_spectral_17ch_*.png` |
+| **3. Studi Ablasi** | `E2` vs `A1` vs `A2` | Kontribusi `DEM/Slope` dan *Batch Dice Loss* lintas 3 medan | `hero_group_ablation_*.png` |
+| **4. Multi-Kasus `All-9 + Ensemble` & Grafik** | 12 panel simetris (`2×6`: RGB + GT + 9 model + Top-3 Ensemble) pada **seluruh 6 patch** (`#636`, `#165`, `#3`, `#6`, `#4`, `#788`) + `#799` (*Cloudy*) | Perbandingan kualitatif penuh dan stabilitas pelatihan 27 run | `hero_all9_*.png`, `hero_9model_colab_d4_8x.png`, `benchmark_comparison_9model.png`, `all_models_learning_curves.png` |
 
 ---
 
-## Fitur Aplikasi Web Streamlit
+## Fitur Aplikasi Web Streamlit (**Landsense4u**)
 
-- **9 Model Resmi Terlatih (`E1–E7, A1, A2`):** Unduh *checkpoint* *best-seed* secara **on-demand** dari Hugging Face Hub (`ahmaddidan/landslide4u-models`, 31–131 MB per model terpilih — tidak mengunduh seluruh arsip 1,86 GB saat startup), kartu metrik 3-seed + spesifikasi arsitektur di sidebar, dan *threshold* `t*` otomatis per model.
-- **Tab 1 — `Segmentation & Diagnostics`:** 5 mode inspeksi (`4-Panel`, `Error Map`, `Overlay`, `Heatmap`, `Matrix`), 6 patch asli Landslide4Sense (`3 Valid + 3 Test`) + upload `.h5`, kalkulasi luas fisik (Ha / m²), diagnostik 6-panel spektral & topografi, serta ekspor laporan PNG 5-panel.
-- **Tab 2 — `Hero Model Comparison`:** 3 mode perbandingan (`All Models Hero`, `Research Groups`, dan `Head-to-Head` 2 model dengan metrik delta).
-- **Tab 3 — `Benchmark & Significance`:** Ringkasan 9 konfigurasi (`Mean ± Std` 3 seed + *best seed*, `TTA = d4_8x`), toggle **Top 9 Individual Checkpoints**, kartu **Soft-Voting Ensemble Top-3 (`0.6896`)**, grafik ranking & *Accuracy vs Speed*, *Confusion Matrix* (*Pixel-Level* 13,1M px & *Patch-Level* 800 patch), serta tabel uji **Paired Wilcoxon** (`N = 536`).
-- **Tab 4 — `Methodology & References`:** Kerangka perbandingan 4 tingkat, matriks spesifikasi 9 arsitektur, referensi pretrained, dan tabel 17 kanal input.
+Aplikasi web dibangun dengan **Obsidian Geo-AI Dark & Scientific Paper Light Dual-Theme** (terverifikasi kontras WCAG 2.1 AA), antarmuka **100% bebas sidebar** (seluruh kontrol langsung di layar utama agar siap demo), palet visualisasi **ramah buta warna** (*Electric Cyan TP / Vivid Amber FP / Hot Magenta FN*, colormap `inferno`/`magma`/`cividis` sesuai *Crameri et al. 2020*, dan palet kategorikal 4 keluarga model), serta 5 halaman utama (`Home | Benchmark | Models | Architecture | Live Lab`):
+
+- **`Home` (Standalone Portal):** Video looping HD *seamless* (`C-infinity` cosine-eased 16 detik, zero-stutter Blob streaming), logo 3D kustom, metrik terverifikasi 27 run, dan pintasan 4 keluarga arsitektur.
+- **`Benchmark`:** **Best Models Ranking Podium** (`#1 E3`, `#2 E6`, `#3 E2`) + 4 Category Champions, tabel 4 mode (Top 9 Mean, Best Seed, Top 9 Individual, All 27 Runs), grafik Plotly interaktif (`3-Seed Ranking`, `Speed vs F1 Pareto`, `Ablation & 17ch Deltas`), Confusion Matrix Pixel/Patch, Soft-Voting Ensemble (`0.6896`), dan tabel **Paired Wilcoxon Signed-Rank** (`N = 536`).
+- **`Models` (Model Explorer):** Switcher cepat 9 model resmi, blueprint arsitektur & protokol training, audit 3-seed individual, grafik performa lintas 6 patch, dan galeri visual 6 tingkat kesulitan medan.
+- **`Architecture` (Neural Architecture Lab):** Visualisasi interaktif **Forward Flow Graph** kiri-ke-kanan berbasis piramida resolusi (`Input -> Encoder -> Bottleneck -> Decoder -> Output` + panah *Skip Connections* horizontal / *All-MLP Multi-Scale Fusion* & mode opsional `Stage Tree`) lengkap dengan inspector dimensi tensor PyTorch `(B, C, H, W)` serta `Side-by-Side Architecture Diff`.
+- **`Live Lab` (Live Segmentation & Multi-Model Comparison Lab):**
+  - **`All-9 Hero & Charts`:** 16 foto Hero pra-render instan (0 MB RAM ekstra), 3 grafik Plotly per patch (`F1/IoU/Prec/Rec`, `Area vs GT`, `TP/FP/FN`), Research Groups lintas 3 medan, dan generator Hero live.
+  - **`Multi-Patch Gallery`:** Cross-Patch Landslide F1 Heatmap (`10 model × 6 patch`), 6-Patch Mean F1 & Area MAE, serta galeri visual 2-kolom penuh.
+  - **`Single-Model Live`:** **Inline Demo Control Bar** langsung di layar utama (dropdown seluruh 9 model + **Live Soft-Voting Top-3 Ensemble**, dropdown 6 sampel bawaan + unggah `.h5` kustom lebar penuh dengan validasi otomatis, popover `Settings` untuk TTA / Noise Filter / kartu spesifikasi model, serta slider `Confidence Threshold` + tombol 1-klik `Reset t*` dengan **cache `prob_map` instan <50 ms**). Dilengkapi tab **`Bands` inline** (RGB, False-Color, NDVI, BSI, Slope, DEM), Dual-Theme Plotly Confusion Matrix, **Live Threshold Sensitivity Curve (`0.10–0.90`)**, dan ekspor PNG 5-panel.
+  - **`Head-to-Head (2 Models)`:** **4 tombol `1-Click Demo Presets`** (`Juara vs Baseline`, `Bukti DEM+Slope`, `Efek Spectral17`, `Single vs Ensemble`), duel 2 model berdampingan (mendukung `ENS Top-3`), **Pixel Agreement Map** (`Overlap IoU`), dan grafik metrik Plotly.
 
 ---
 
@@ -184,9 +190,8 @@ Seluruh dokumen teknis, modul pembelajaran, slide presentasi, dan naskah pembica
 
 | Berkas | Format | Cakupan Utama |
 |---|---:|---|
-| [`Landslide4Sense_Technical_Guidebook.pdf`](docs/Landslide4Sense_Technical_Guidebook.pdf) | 20 hal. · PDF | Panduan teknis pengguna & developer: akses live cloud, instalasi lokal, HF *Gated access* / `HF_TOKEN`, skema HDF5 `.h5`, panduan Masthead/Sidebar & Tab 1–4 bergambar, matriks 9 YAML, skema 9-key `.pt`, resep CLI, 4 SOP, & 10 troubleshooting. |
-| [`Landslide4Sense_Learning_Material_Basic_to_Expert.pdf`](docs/Landslide4Sense_Learning_Material_Basic_to_Expert.pdf) | 39 hal. · PDF | Modul ajar zero-to-expert (Level 0 → 5): dasar penginderaan jauh & 52:1 *imbalance*, bedah lengkap 4 keluarga model (*From Scratch* vs *Transfer Learning*) beserta dimensi tensor & kode PyTorch *verbatim*, matematika loss/optimasi, D₄ TTA, audit penuh 27 run, Wilcoxon `N = 536`, Ensemble `0.6896`, *failure analysis* `#799`, glosarium 24 istilah, & kuis 10 soal. |
-| [`Landslide4Sense_Presentation.pptx`](docs/Landslide4Sense_Presentation.pptx) | 22 slide · 16:9 | Deck presentasi *editable* (`python-pptx`) dengan figur resolusi tinggi, bedah kode model, hasil 27 run, ablasi, Pareto & Wilcoxon, Ensemble, analisis kualitatif, showcase web app, roadmap, serta **Speaker Notes** tertanam pada setiap slide. |
+| [`Landslide4Sense_Technical_Guidebook.pdf`](docs/Landslide4Sense_Technical_Guidebook.pdf) | 13 hal. · PDF (v3.0) | Panduan teknis pengguna & developer **100% sesuai Landsense4u v3.0**: arsitektur 5 halaman bebas sidebar (`Home \| Benchmark \| Models \| Architecture \| Live Lab`), Dual-Theme *Obsidian Geo-AI* & *Scientific Paper* (WCAG 2.1 AA), *Inline Demo Control Bar* + cache `prob_map` `<50 ms`, *Forward Flow* graph, overlay ramah buta warna (Cyan/Amber/Magenta), matriks 9 YAML, skema `.pt`, resep CLI, SOP demo 3 menit, & 12 troubleshooting. |
+| [`Landslide4Sense_Learning_Material_Basic_to_Expert.pdf`](docs/Landslide4Sense_Learning_Material_Basic_to_Expert.pdf) | 12 hal. · PDF (v3.0) | Modul belajar **Basic to Expert & Bedah Kode Lengkap** untuk presentasi dosen: fisika Sentinel-2/ALOS & 52:1 *imbalance*, rumus + contoh hitung nyata TP/FP/FN, Precision, Recall, F1/Dice, IoU, Macro F1, & Paired Wilcoxon (`N = 536`), bedah 4 famili model (*From Scratch* vs *Transfer Learning*) beserta kode PyTorch *verbatim*, Hybrid Loss, D₄ TTA, **bedah mendalam Soft-Voting Ensemble (`0.6896`)**, audit 27 run & ablasi, **bedah arsitektur seluruh modul `src/`, `app/`, & `tests/`**, glosarium 12 istilah, & 12 Q&A dosen penguji. |
 | [`Landslide4Sense_Speaker_Script_and_QA.pdf`](docs/Landslide4Sense_Speaker_Script_and_QA.pdf) | 14 hal. · PDF | Panduan presenter 15 menit (plus *fast-track* 10 menit): naskah narasi lisan *verbatim* per slide dengan penunjuk visual & transisi, *runbook* Live Demo 2 menit + rencana cadangan offline, *Key Numbers Cheat Sheet* 1 halaman siap cetak, & 18 Q&A dosen penguji. |
 
 ---
@@ -195,27 +200,24 @@ Seluruh dokumen teknis, modul pembelajaran, slide presentasi, dan naskah pembica
 
 ```text
 Landslide4u/
-├── .streamlit/config.toml        # Konfigurasi tema Streamlit
-├── app/streamlit_app.py          # Aplikasi web interaktif (9 model, on-demand HF sync)
-├── assets/comparisons/           # Figur Hero Comparison PNG + hero_metrics_summary.json
+├── .github/workflows/ci.yml      # CI otomatis: pytest unit + AppTest + syntax/hygiene check
+├── .streamlit/config.toml        # Konfigurasi tema Streamlit & enableStaticServing
+├── app/
+│   ├── streamlit_app.py          # Entry point Landsense4u (Dark/Light Dual-Theme, lazy PyTorch load)
+│   ├── assets/                   # styles.css, light_overrides.css, brand_logo_mark.png, favicon.png, landing_bg_hero.jpg
+│   ├── static/                   # landing_hero_loop.mp4 (video HD seamless C-infinity 16s)
+│   └── ui/                       # Modul UI terpisah: registry.py, runtime_io.py, charts.py, navbar.py,
+│                                 # landing_page.py, benchmark_view.py, model_explorer.py,
+│                                 # architecture_tree.py, live_lab.py, loading_screen.py, footer.py
+├── assets/comparisons/           # 16 figur Hero Comparison PNG + hero_metrics_summary.json
 ├── configs/                      # 9 konfigurasi YAML eksperimen (e1–e7, a1, a2)
-├── docs/                         # Guidebook PDF, Learning Material PDF, Presentasi PPTX, & Speaker Script PDF
+├── docs/                         # Guidebook PDF (v3.0), Learning Material PDF (v3.0), & Speaker Script PDF
 ├── notebooks/Train_Colab.ipynb   # Pipeline training, evaluasi, upload HF & ensemble (Colab T4)
 ├── samples/                      # 6 patch asli Landslide4Sense (.h5): 3 Valid + 3 Test
-├── src/
-│   ├── models/                   # Factory model: unet.py, resunet.py, transfer.py
-│   ├── dataset.py                # Dataset HDF5, indeks spektral, outlier clip, audit awan
-│   ├── losses.py                 # BCEDiceLoss, BatchDiceLoss, FocalDiceLoss
-│   ├── metrics.py                # Global TP/FP/FN, Macro F1, Patch Det F1, threshold sweep
-│   ├── inference.py              # TTA (d4_4x/d4_8x), morphological filter, checkpoint loader
-│   ├── analysis.py               # Spatial Error Map, Confusion Matrix, Hero Comparison grid
-│   ├── train.py                  # Training loop (AMP, Warmup+Cosine, Auto-Resume, atomic save)
-│   ├── evaluate.py               # Evaluasi lengkap, per-patch CSV, profiling latensi
-│   ├── ensemble.py               # Soft-Voting Ensemble lintas kanal (14ch + 17ch)
-│   ├── generate_hero_comparisons.py
-│   └── run_experiments.py        # Benchmark runner 9 model + Paired Wilcoxon test
-├── tests/sanity_check.py         # 7 suite verifikasi end-to-end
-├── requirements.txt              # Dependensi inferensi (Streamlit CPU)
+├── src/                          # Core ML pipeline: models/, dataset.py, losses.py, metrics.py, inference.py,
+│                                 # analysis.py, train.py, evaluate.py, ensemble.py, generate_hero_comparisons.py
+├── tests/                        # sanity_check.py + test_core.py (pytest unit & Streamlit AppTest)
+├── requirements.txt              # Dependensi Web App CPU (pinned streamlit>=1.57.0,<1.62.0)
 └── requirements-train.txt        # Dependensi training penuh (GPU / TorchGeo)
 ```
 
@@ -255,10 +257,20 @@ python src/ensemble.py \
 python src/generate_hero_comparisons.py --weights-dir weights --output-dir assets/comparisons --tta d4_8x
 ```
 
-### 4. Uji Verifikasi
+### 4. Uji Verifikasi & CI
 ```bash
 python tests/sanity_check.py
+pytest -q tests/test_core.py
 ```
+
+---
+
+## Author & Kredit Akademik
+
+- **Penulis:** Ahmad Didane Setyawan Putra (`NIM 123120094`)
+- **Institusi:** Program Studi Teknik Geofisika, Institut Teknologi Sumatera (ITERA)
+- **Mata Kuliah:** Tugas Akhir Deep Learning
+- **Kontak:** `ahmad.123120094@student.itera.ac.id`
 
 ---
 

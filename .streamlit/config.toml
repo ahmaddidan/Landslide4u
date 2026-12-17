@@ -1,10 +1,28 @@
 [theme]
-primaryColor = "#111111"
-backgroundColor = "#F6F4EF"
-secondaryBackgroundColor = "#FFFFFF"
-textColor = "#111111"
-font = "sans serif"
+base = "dark"
+primaryColor = "#8B5CF6"
+backgroundColor = "#0B0F17"
+secondaryBackgroundColor = "#131926"
+textColor = "#F1F5F9"
+linkColor = "#A78BFA"
+codeTextColor = "#E2E8F0"
+codeBackgroundColor = "#1B2335"
+borderColor = "#263147"
+showWidgetBorder = true
+showSidebarBorder = false
+baseRadius = "8px"
+buttonRadius = "8px"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "'Space Grotesk':https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+codeFont = "'JetBrains Mono':https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"
+baseFontSize = 14
+codeFontSize = "12.5px"
+linkUnderline = false
+chartCategoricalColors = ["#38BDF8", "#A78BFA", "#FB923C", "#34D399", "#F43F5E", "#FBBF24", "#94A3B8"]
+dataframeBorderColor = "#263147"
+dataframeHeaderBackgroundColor = "#1B2335"
 
 [server]
 headless = true
 maxUploadSize = 200
+enableStaticServing = true

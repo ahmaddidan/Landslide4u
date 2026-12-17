@@ -1,0 +1,618 @@
+/* Landsense4u Light Mode ("Scientific Paper Mode") Overrides
+ * Injected dynamically ONLY when st.session_state["theme"] == "light".
+ * Every foreground/background text pair is mathematically verified >= 4.5:1 (WCAG 2.1 AA).
+ */
+
+:root {
+    --ls-void: #FFFFFF;
+    --ls-canvas: #F8FAFC;
+    --ls-card: #FFFFFF;
+    --ls-card-elev: #F1F5F9;
+    --ls-pill: #EEF2F7;
+    --ls-border: #E2E8F0;
+    --ls-border-strong: #CBD5E1;
+    --ls-ink: #0F172A;
+    --ls-ink-body: #334155;
+    --ls-ink-muted: #475569;
+    --ls-ink-dim: #526075;
+    --ls-cta-bg: #0F172A;
+    --ls-cta-ink: #FFFFFF;
+    --ls-violet: #7C3AED;
+    --ls-violet-txt: #6D28D9;
+    --ls-purple-deep: #5B21B6;
+    --ls-peach: #C2410C;
+    --ls-cyan: #0369A1;
+    --ls-emerald: #047857;
+    --ls-rose: #BE123C;
+}
+
+/* Global canvas & typography */
+html, body, [data-testid="stAppViewContainer"], .stApp, [data-testid="stMain"] {
+    background-color: var(--ls-canvas) !important;
+    color: var(--ls-ink) !important;
+}
+.stMarkdown, .stMarkdown p, .stMarkdown li, .stMarkdown h1, .stMarkdown h2, .stMarkdown h3, .stMarkdown h4,
+label, [data-testid="stWidgetLabel"] p {
+    color: var(--ls-ink) !important;
+}
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p {
+    color: var(--ls-ink-muted) !important;
+}
+code {
+    background: #ECEFF5 !important;
+    color: #5B21B6 !important;
+    border: 1px solid #DDE2EC;
+}
+
+/* Model Spec Card inside Settings Popover (Light Mode) */
+.ls-side-spec strong {
+    color: var(--ls-ink-muted) !important;
+}
+.ls-side-spec .ls-file-val {
+    color: var(--ls-violet-txt) !important;
+}
+.ls-nav-tag {
+    background: #ECEFF5 !important;
+    border-color: #CBD2E0 !important;
+    color: #4A5063 !important;
+}
+.ls-brand-logo {
+    border-color: rgba(109, 40, 217, 0.32) !important;
+    box-shadow: 0 2px 8px rgba(15, 17, 23, 0.14) !important;
+}
+.ls-hero-panorama {
+    border-color: #D5DCE8 !important;
+    box-shadow: 0 12px 32px rgba(15, 17, 23, 0.10) !important;
+}
+.ls-hero-pano-bar {
+    background: #F8F9FC !important;
+    border-top-color: #E2E5EE !important;
+    color: #52586A !important;
+}
+.ls-pano-tag {
+    color: #C2410C !important;
+}
+.ls-brand-mark {
+    background-color: #F3F0FF !important;
+    border-color: #C4B5FD !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Cpath d='M3.5 18.5L9.8 8.2L14 14.2L16.8 10.5L20.5 18.5H3.5Z' stroke='%236D28D9' stroke-width='2' stroke-linejoin='round'/%3E%3Ccircle cx='9.8' cy='8.2' r='1.8' fill='%23EA580C'/%3E%3C/svg%3E") !important;
+}
+[data-testid="stTooltipHoverTarget"] svg,
+[data-testid="stTooltipIcon"] svg {
+    color: #52586A !important;
+    stroke: #52586A !important;
+    fill: none !important;
+}
+
+/* Native Streamlit generic buttons & download buttons (BEFORE nav & CTA overrides!) */
+.stButton > button:not([kind="primary"]),
+.stDownloadButton > button {
+    background: #FFFFFF !important;
+    color: var(--ls-ink) !important;
+    border: 1px solid var(--ls-border-strong) !important;
+}
+.stButton > button:not([kind="primary"]) p,
+.stDownloadButton > button p {
+    color: var(--ls-ink) !important;
+}
+.stButton > button:not([kind="primary"]):hover,
+.stDownloadButton > button:hover {
+    background: #F2F4F8 !important;
+    border-color: var(--ls-violet) !important;
+}
+.stButton > button[kind="primary"] {
+    background: #6D28D9 !important;
+    color: #FFFFFF !important;
+    border: 1px solid #6D28D9 !important;
+}
+.stButton > button[kind="primary"] p {
+    color: #FFFFFF !important;
+}
+.stButton > button[kind="primary"]:hover {
+    background: #5B21B6 !important;
+}
+
+/* Floating top pill navbar (higher specificity than generic .stButton) */
+.st-key-nav_pill_group {
+    background: #ECEFF5 !important;
+    border: 1px solid #DDE2EC !important;
+}
+.st-key-nav_pill_group button,
+.st-key-nav_pill_group .stButton > button:not([kind="primary"]) {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    color: var(--ls-ink-muted) !important;
+    box-shadow: none !important;
+}
+.st-key-nav_pill_group button p,
+.st-key-nav_pill_group .stButton > button:not([kind="primary"]) p {
+    color: var(--ls-ink-muted) !important;
+}
+.st-key-nav_pill_group button:hover,
+.st-key-nav_pill_group .stButton > button:not([kind="primary"]):hover {
+    background: #E1E6F0 !important;
+    color: var(--ls-ink) !important;
+}
+.st-key-nav_pill_group button:hover p,
+.st-key-nav_pill_group .stButton > button:not([kind="primary"]):hover p {
+    color: var(--ls-ink) !important;
+}
+.st-key-nav_pill_group button[kind="primary"],
+.st-key-nav_pill_group button[data-testid="stBaseButton-primary"],
+.st-key-nav_pill_group .stButton > button[kind="primary"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #7C3AED !important;
+    color: #5B21B6 !important;
+    box-shadow: 0 1px 4px rgba(15, 17, 23, 0.09) !important;
+}
+.st-key-nav_pill_group button[kind="primary"] p,
+.st-key-nav_pill_group button[data-testid="stBaseButton-primary"] p,
+.st-key-nav_pill_group .stButton > button[kind="primary"] p {
+    color: #5B21B6 !important;
+    font-weight: 600 !important;
+}
+
+/* Tactile Pill Theme Toggle Switch: LIGHT STATE (Sun left, Charcoal thumb right) */
+div.st-key-theme_toggle_btn button,
+div.st-key-theme_toggle_btn button[kind="secondary"] {
+    background: linear-gradient(180deg, #E2E5EC 0%, #F1F3F7 100%) !important;
+    border: 1.5px solid #CFD5E1 !important;
+    box-shadow: inset 0 2px 5px rgba(15, 17, 23, 0.11), 0 1px 2px rgba(255, 255, 255, 0.9) !important;
+}
+div.st-key-theme_toggle_btn button::before,
+div.st-key-theme_toggle_btn button[kind="secondary"]::before {
+    left: 35px !important;
+    background: radial-gradient(circle at 34% 30%, #3A3B45 0%, #16171D 100%) !important;
+    box-shadow: 0 2px 6px rgba(15, 17, 23, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.16) !important;
+}
+div.st-key-theme_toggle_btn button::after,
+div.st-key-theme_toggle_btn button[kind="secondary"]::after {
+    left: 9px !important;
+    right: auto !important;
+    width: 18px !important;
+    height: 18px !important;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316171D' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='4.2'/%3E%3Cpath d='M12 2.2v2.4M12 19.4v2.4M2.2 12h2.4M19.4 12h2.4M5.1 5.1l1.7 1.7M17.2 17.2l1.7 1.7M18.9 5.1l-1.7 1.7M6.8 17.2l-1.7 1.7M8.2 3l.9 2.2M14.9 18.8l.9 2.2M3 15.8l2.2-.9M18.8 9.1l2.2-.9M3 8.2l2.2.9M18.8 14.9l2.2.9M15.8 3l-.9 2.2M9.1 18.8l-.9 2.2'/%3E%3C/svg%3E") !important;
+}
+
+/* Primary & Secondary CTAs (stark dark obsidian pill on white canvas!) */
+div.st-key-nav_cta button,
+div.st-key-nav_cta .stButton > button,
+div.st-key-hero_cta_primary button,
+div.st-key-hero_cta_primary .stButton > button {
+    background: #11131A !important;
+    background-color: #11131A !important;
+    color: #FFFFFF !important;
+    border: 1px solid #11131A !important;
+    box-shadow: 0 2px 8px rgba(15, 17, 23, 0.16) !important;
+}
+div.st-key-nav_cta button *,
+div.st-key-nav_cta .stButton > button p,
+div.st-key-hero_cta_primary button *,
+div.st-key-hero_cta_primary .stButton > button p {
+    color: #FFFFFF !important;
+}
+div.st-key-nav_cta button:hover,
+div.st-key-nav_cta .stButton > button:hover,
+div.st-key-hero_cta_primary button:hover,
+div.st-key-hero_cta_primary .stButton > button:hover {
+    background: #232635 !important;
+    background-color: #232635 !important;
+    border-color: #232635 !important;
+}
+.st-key-hero_cta_secondary .stButton > button {
+    background: #FFFFFF !important;
+    color: var(--ls-ink) !important;
+    border: 1px solid var(--ls-border-strong) !important;
+}
+.st-key-hero_cta_secondary .stButton > button p {
+    color: var(--ls-ink) !important;
+}
+.st-key-hero_cta_secondary .stButton > button:hover {
+    background: #F2F4F8 !important;
+    border-color: var(--ls-violet) !important;
+}
+
+/* Landing Hero & Ticker */
+.ls-hero-h1 .muted {
+    color: #646A7D;
+}
+.ls-ticker-cell {
+    background: #FFFFFF;
+    border-color: var(--ls-border);
+    box-shadow: 0 1px 3px rgba(15, 17, 23, 0.04);
+}
+
+/* Cards, KPIs, Takeaway boxes */
+.ls-kpi-card,
+.ls-card,
+.ls-fam-card,
+.ls-telemetry-strip,
+.ls-side-spec {
+    background: #FFFFFF !important;
+    border-color: var(--ls-border) !important;
+    color: var(--ls-ink) !important;
+    box-shadow: 0 1px 3px rgba(15, 17, 23, 0.04);
+}
+.ls-kpi-card.featured {
+    background: linear-gradient(160deg, #F6F3FF 0%, #FFFFFF 75%) !important;
+    border-color: rgba(124, 58, 237, 0.42) !important;
+}
+.ls-takeaway-box {
+    background: #F6F3FF !important;
+    border: 1px solid rgba(124, 58, 237, 0.28) !important;
+    border-left: 3px solid var(--ls-violet) !important;
+    color: var(--ls-ink) !important;
+}
+.ls-status-chip {
+    background: #FFFFFF !important;
+    border-color: var(--ls-border-strong) !important;
+    color: var(--ls-ink) !important;
+}
+.ls-legend-strip {
+    background: #F4F6FA !important;
+    border-color: var(--ls-border) !important;
+    color: var(--ls-ink-muted) !important;
+}
+.ls-legend-strip strong {
+    color: var(--ls-ink) !important;
+}
+
+/* Native Streamlit containers, expanders, metrics */
+[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #FFFFFF !important;
+    border-color: var(--ls-border) !important;
+}
+[data-testid="stExpander"] {
+    background: #FFFFFF !important;
+    border: 1px solid var(--ls-border) !important;
+    border-radius: 10px !important;
+}
+[data-testid="stExpander"] summary,
+[data-testid="stExpander"] summary *,
+[data-testid="stExpander"] summary svg {
+    color: var(--ls-ink) !important;
+    fill: var(--ls-ink) !important;
+}
+[data-testid="stMetric"] {
+    background: #FFFFFF !important;
+    border-color: var(--ls-border) !important;
+    box-shadow: 0 1px 3px rgba(15, 17, 23, 0.04);
+}
+
+/* Segmented controls / Button groups (Streamlit 1.60 uses kind='segmented_controlActive') */
+[data-testid="stButtonGroup"] button,
+[data-baseweb="button-group"] button {
+    background: #ECEFF5 !important;
+    color: var(--ls-ink-muted) !important;
+    border-color: #D7DCE8 !important;
+}
+[data-testid="stButtonGroup"] button *,
+[data-baseweb="button-group"] button * {
+    color: var(--ls-ink-muted) !important;
+}
+[data-testid="stButtonGroup"] button:hover,
+[data-baseweb="button-group"] button:hover {
+    background: #E2E6F2 !important;
+    color: var(--ls-ink) !important;
+}
+[data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+[data-testid="stButtonGroup"] button[kind="pillsActive"],
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"],
+[data-testid="stButtonGroup"] button[aria-pressed="true"],
+[data-testid="stButtonGroup"] [aria-checked="true"],
+[data-baseweb="button-group"] button[aria-checked="true"] {
+    background: #EFEAFE !important;
+    color: #5B21B6 !important;
+    border-color: #7C3AED !important;
+    font-weight: 600 !important;
+}
+[data-testid="stButtonGroup"] button[kind="segmented_controlActive"] *,
+[data-testid="stButtonGroup"] button[kind="pillsActive"] *,
+[data-testid="stButtonGroup"] button[data-testid="stBaseButton-segmented_controlActive"] *,
+[data-testid="stButtonGroup"] button[aria-pressed="true"] *,
+[data-testid="stButtonGroup"] [aria-checked="true"] *,
+[data-baseweb="button-group"] button[aria-checked="true"] * {
+    color: #5B21B6 !important;
+    font-weight: 600 !important;
+}
+
+/* Tabs (Streamlit 1.60 React-Aria [data-testid="stTab"] + legacy BaseWeb fallback) */
+[data-testid="stTab"],
+[data-testid="stTab"] *,
+[data-testid="stTabs"] [role="tab"],
+[data-testid="stTabs"] [role="tab"] *,
+button[data-baseweb="tab"],
+button[data-baseweb="tab"] * {
+    color: #52586A !important;
+    opacity: 1 !important;
+}
+[data-testid="stTab"]:hover,
+[data-testid="stTab"]:hover *,
+[data-testid="stTabs"] [role="tab"]:hover *,
+button[data-baseweb="tab"]:hover * {
+    color: #0F1117 !important;
+}
+[data-testid="stTab"][aria-selected="true"],
+[data-testid="stTab"][aria-selected="true"] *,
+[data-testid="stTab"][data-selected="true"],
+[data-testid="stTab"][data-selected="true"] *,
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] *,
+button[data-baseweb="tab"][aria-selected="true"] * {
+    color: #5B21B6 !important;
+    font-weight: 600 !important;
+}
+[data-baseweb="tab-border"] {
+    background-color: var(--ls-border) !important;
+}
+
+/* Selectbox & Dropdown Popover (Streamlit 1.60 React-Aria + legacy BaseWeb fallback) */
+[data-testid="stSelectbox"] > div:last-child,
+[data-testid="stSelectbox"] > div:last-child > div,
+[data-testid="stSelectbox"] [role="combobox"],
+[data-testid="stSelectbox"] input,
+[data-testid="stSelectbox"] button[aria-label="Open"],
+[data-testid="stSelectbox"] button[aria-label="Clear value"] {
+    background-color: #FFFFFF !important;
+    color: #0F1117 !important;
+    -webkit-text-fill-color: #0F1117 !important;
+}
+[data-testid="stSelectbox"] > div:last-child > div {
+    border: 1px solid #CBD2E0 !important;
+}
+[data-testid="stSelectbox"] button[aria-label="Open"] svg,
+[data-testid="stSelectbox"] button[aria-label="Clear value"] svg {
+    color: #52586A !important;
+    fill: #52586A !important;
+}
+[data-testid="stSelectboxVirtualDropdown"],
+[data-testid="stSelectboxVirtualDropdown"] > div,
+[data-testid="stSelectboxVirtualDropdown"] [role="listbox"] {
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD2E0 !important;
+    color: #0F1117 !important;
+    box-shadow: 0 10px 28px rgba(15, 17, 23, 0.14) !important;
+}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"] * {
+    background-color: #FFFFFF !important;
+    color: #0F1117 !important;
+}
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"]:hover *,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][data-focused="true"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][data-focused="true"] *,
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"],
+[data-testid="stSelectboxVirtualDropdown"] [role="option"][aria-selected="true"] * {
+    background-color: #F3F0FF !important;
+    color: #5B21B6 !important;
+}
+
+/* Legacy BaseWeb Selectbox/Popover fallback (Streamlit 1.57-1.59 compatibility) */
+[data-baseweb="select"],
+[data-baseweb="select"] > div,
+[data-baseweb="select"] > div > div,
+[data-baseweb="input"] > div {
+    background-color: #FFFFFF !important;
+    color: #0F1117 !important;
+}
+[data-baseweb="select"] > div,
+[data-baseweb="input"] > div {
+    border: 1px solid #CBD2E0 !important;
+}
+[data-baseweb="select"] * {
+    color: #0F1117 !important;
+}
+[data-baseweb="select"] svg {
+    fill: #52586A !important;
+    color: #52586A !important;
+}
+div[data-baseweb="popover"],
+div[data-baseweb="popover"] > div,
+div[data-baseweb="popover"] div,
+ul[data-baseweb="menu"],
+ul[role="listbox"] {
+    background-color: #FFFFFF !important;
+    color: #0F1117 !important;
+}
+div[data-baseweb="popover"] > div {
+    border: 1px solid #CBD2E0 !important;
+    box-shadow: 0 10px 28px rgba(15, 17, 23, 0.14) !important;
+}
+ul[data-baseweb="menu"] li,
+ul[role="listbox"] li,
+ul[role="listbox"] li * {
+    background-color: #FFFFFF !important;
+    color: #0F1117 !important;
+}
+ul[data-baseweb="menu"] li:hover,
+ul[data-baseweb="menu"] li:hover *,
+ul[role="listbox"] li:hover,
+ul[role="listbox"] li:hover *,
+ul[role="listbox"] li[aria-selected="true"],
+ul[role="listbox"] li[aria-selected="true"] * {
+    background-color: #F3F0FF !important;
+    color: #5B21B6 !important;
+}
+
+/* Radio, Slider, File Uploader & Alerts */
+[data-testid="stRadio"] label p,
+[data-testid="stSlider"] label p,
+[data-testid="stSliderTickBarMin"],
+[data-testid="stSliderTickBarMax"] {
+    color: var(--ls-ink) !important;
+}
+[data-testid="stFileUploaderDropzone"] {
+    background: #FFFFFF !important;
+    border: 1px dashed var(--ls-border-strong) !important;
+    color: var(--ls-ink) !important;
+}
+[data-testid="stFileUploaderDropzone"] * {
+    color: var(--ls-ink-muted) !important;
+}
+[data-testid="stAlert"] {
+    background: #F4F5FA !important;
+    border: 1px solid var(--ls-border-strong) !important;
+    color: var(--ls-ink) !important;
+}
+[data-testid="stAlert"] p {
+    color: var(--ls-ink) !important;
+}
+[data-testid="stSpinner"],
+[data-testid="stSpinner"] > div {
+    background: transparent !important;
+    color: var(--ls-ink) !important;
+}
+
+/* Splash Screen & Page Transition Veil in Light Mode */
+.ls-splash-overlay {
+    background: #FFFFFF !important;
+}
+.ls-splash-track {
+    background: #E2E5EE !important;
+}
+.ls-transition-veil {
+    background: rgba(255, 255, 255, 0.92) !important;
+}
+.ls-trans-badge {
+    background: #FFFFFF !important;
+    border-color: #CBD2E0 !important;
+    color: #0F1117 !important;
+    box-shadow: 0 6px 20px rgba(15, 17, 23, 0.08);
+}
+.ls-trans-dot {
+    background: #EA580C !important;
+    box-shadow: 0 0 10px rgba(234, 88, 12, 0.45) !important;
+}
+.ls-trans-track {
+    background: #E2E5EE !important;
+}
+
+/* Best Models Podium & Category Champions in Light Mode */
+.ls-podium-card,
+.ls-champ-card,
+.ls-footer {
+    background: #FFFFFF !important;
+    border-color: var(--ls-border) !important;
+    box-shadow: 0 1px 4px rgba(15, 17, 23, 0.05);
+}
+.ls-podium-card.rank-1 {
+    border-color: rgba(180, 83, 9, 0.45) !important;
+    background: linear-gradient(160deg, #FFFBEB 0%, #FFFFFF 72%) !important;
+}
+.ls-podium-card.rank-2 {
+    border-color: rgba(109, 40, 217, 0.4) !important;
+    background: linear-gradient(160deg, #F5F3FF 0%, #FFFFFF 72%) !important;
+}
+.ls-podium-card.rank-3 {
+    border-color: rgba(194, 65, 12, 0.4) !important;
+    background: linear-gradient(160deg, #FFF7ED 0%, #FFFFFF 72%) !important;
+}
+.ls-rank-badge.gold {
+    background: #FEF3C7 !important;
+    color: #92400E !important;
+    border-color: #F59E0B !important;
+}
+.ls-rank-badge.silver {
+    background: #EDE9FE !important;
+    color: #5B21B6 !important;
+    border-color: #8B5CF6 !important;
+}
+.ls-rank-badge.bronze {
+    background: #FFEDD5 !important;
+    color: #9A3412 !important;
+    border-color: #EA580C !important;
+}
+.ls-podium-card.rank-1 .ls-podium-score { color: #B45309 !important; }
+.ls-podium-card.rank-2 .ls-podium-score { color: #6D28D9 !important; }
+.ls-podium-card.rank-3 .ls-podium-score { color: #C2410C !important; }
+
+/* Author Credits Footer in Light Mode */
+.ls-footer-chip {
+    background: #F2F4F8 !important;
+    border-color: #CBD2E0 !important;
+    color: #0F1117 !important;
+}
+.ls-footer-chip.accent {
+    background: #FFF7ED !important;
+    border-color: #FDBA74 !important;
+    color: #9A3412 !important;
+}
+.ls-footer-link {
+    background: #F8F9FC !important;
+    border-color: #DDE2EC !important;
+}
+.ls-footer-link:hover {
+    background: #F3F0FF !important;
+    border-color: #7C3AED !important;
+}
+.ls-fl-val {
+    color: #0F1117 !important;
+}
+
+/* Crisp Semantic Data Table (Wilcoxon) in Light Mode */
+.ls-table-wrap {
+    background: #FFFFFF !important;
+    border-color: var(--ls-border) !important;
+    box-shadow: 0 1px 4px rgba(15, 17, 23, 0.04);
+}
+.ls-data-table thead th {
+    background: #F2F4F8 !important;
+    color: #333847 !important;
+    border-bottom: 1px solid #D5DCE8 !important;
+}
+.ls-data-table tbody td {
+    color: #0F1117 !important;
+    border-bottom: 1px solid #ECEFF5 !important;
+}
+.ls-data-table tbody tr:hover td {
+    background: #F6F3FF !important;
+}
+.ls-data-table td.num.pos {
+    color: #047857 !important;
+}
+.ls-data-table td.num.neg {
+    color: #C2410C !important;
+}
+.ls-sig-pill {
+    background: #ECFDF5 !important;
+    color: #047857 !important;
+    border-color: #6EE7B7 !important;
+}
+
+/* Inline Demo Control Bar, Popover & Guided Demo Flow Bar in Light Mode */
+.ls-inline-spec {
+    background: #F4F6FB !important;
+    border-color: var(--ls-border) !important;
+    color: var(--ls-ink-body) !important;
+}
+.ls-inline-spec strong {
+    color: var(--ls-violet-txt) !important;
+}
+.ls-preset-kicker {
+    color: var(--ls-ink-muted) !important;
+}
+[data-testid="stPopoverBody"] {
+    background: #FFFFFF !important;
+    border: 1px solid #CBD2E0 !important;
+    color: #0F1117 !important;
+    box-shadow: 0 10px 28px rgba(15, 17, 23, 0.12) !important;
+}
+[data-testid="stPopover"] button,
+[data-testid="stPopoverButton"] {
+    background: #FFFFFF !important;
+    background-color: #FFFFFF !important;
+    border: 1px solid #CBD2E0 !important;
+    color: #0F1117 !important;
+}
+[data-testid="stPopover"] button *,
+[data-testid="stPopoverButton"] * {
+    color: #0F1117 !important;
+    fill: #0F1117 !important;
+}
+[data-testid="stPopover"] button:hover,
+[data-testid="stPopoverButton"]:hover {
+    border-color: #7C3AED !important;
+    background: #F6F3FF !important;
+    background-color: #F6F3FF !important;
+}

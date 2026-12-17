@@ -14,6 +14,7 @@ Key features:
 - Permanent per-epoch saving of `history.csv`, `latest_checkpoint.pt`, and self-contained `best_model.pt`.
 """
 
+import logging
 import os
 import sys
 
@@ -50,8 +51,8 @@ def _atomic_torch_save(payload: Dict[str, Any], target_path: str):
         if os.path.exists(tmp_path):
             try:
                 os.remove(tmp_path)
-            except OSError:
-                pass
+            except OSError as rm_err:
+                logging.getLogger(__name__).debug("Failed cleaning temp checkpoint %s: %s", tmp_path, rm_err)
         raise
 
 
