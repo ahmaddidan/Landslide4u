@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import streamlit as st
 
+from app.ui.charts import get_theme
 from app.ui.navbar import navigate_to
-from app.ui.registry import RECORD_BY_EXP, get_theme, load_asset_data_uri
+from app.ui.registry import RECORD_BY_EXP
+from app.ui.runtime_io import load_asset_data_uri
 
 _HERO_VIDEO_HTML = """
 <div class="hero-pano-shell" role="region" aria-label="Video looping panorama medan topografi wireframe dan deteksi longsor neural Landsense4u">

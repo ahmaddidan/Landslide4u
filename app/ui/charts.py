@@ -15,9 +15,7 @@ import matplotlib.pyplot as plt
 
 logger = logging.getLogger(__name__)
 
-# Colorblind-safe 4-Model Family Categorical Palette (U-Net, ResU-Net, SegFormer, SSL4EO-S12 + Ensemble)
-CHART_PALETTE = ["#38BDF8", "#A78BFA", "#FB923C", "#34D399", "#F43F5E", "#FBBF24"]
-
+# Colorblind-safe 4-model family categorical palette (U-Net, ResU-Net, SegFormer, SSL4EO-S12 + Ensemble)
 FAMILY_COLORS_DARK = {
     "U-Net": "#38BDF8",       # Sky Blue
     "ResU-Net": "#A78BFA",    # Soft Violet

@@ -32,8 +32,10 @@ weights/
 .env
 .env.*
 
-# Local presentation deck (kept locally, not pushed to GitHub)
+# Local presentation & academic defense materials (kept locally, only Guidebook pushed to GitHub)
 *.pptx
+docs/Landslide4Sense_Learning_Material_Basic_to_Expert.pdf
+docs/Landslide4Sense_Speaker_Script_and_QA.pdf
 
 # Jupyter & OS
 .ipynb_checkpoints/

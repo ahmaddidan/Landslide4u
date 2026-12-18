@@ -11,7 +11,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from app.ui.registry import arch_tree_to_dataframe, build_arch_tree_spec, get_theme, themed_dataframe
+from app.ui.charts import get_theme, themed_dataframe
+from app.ui.registry import arch_tree_to_dataframe, build_arch_tree_spec
 
 _TREE_HTML = """
 <div class="at-shell" role="region" aria-label="Eksplorasi Pohon Arsitektur Neural Interaktif">
@@ -463,7 +464,7 @@ _TREE_CSS = """
 .at-shell.at-light .ins-foot { border-top-color: #E2E5EE; color: #52586A; }
 """
 
-_TREE_JS = """
+_TREE_JS = r"""
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 function el(tag, attrs = {}, text = null) {

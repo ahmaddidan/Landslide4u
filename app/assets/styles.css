@@ -450,55 +450,6 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
     object-position: center 78%;
     display: block;
 }
-.ls-hero-pano-vignette {
-    position: absolute;
-    inset: 0;
-    background:
-        linear-gradient(180deg, rgba(3, 3, 5, 0.35) 0%, rgba(3, 3, 5, 0.0) 24%, rgba(3, 3, 5, 0.0) 76%, rgba(5, 6, 10, 0.72) 100%),
-        linear-gradient(90deg, rgba(3, 3, 5, 0.32) 0%, transparent 12%, transparent 88%, rgba(3, 3, 5, 0.32) 100%);
-    pointer-events: none;
-}
-.ls-hero-pano-pills {
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    bottom: 14px;
-    display: flex;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    pointer-events: none;
-}
-.ls-hero-pano-pills span {
-    font-family: var(--ls-font-mono);
-    font-size: 10px;
-    letter-spacing: 0.08em;
-    color: #E2E2F0;
-    background: rgba(10, 10, 18, 0.72);
-    border: 1px solid rgba(167, 139, 250, 0.32);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
-    padding: 4px 10px;
-    border-radius: 999px;
-}
-.ls-hero-pano-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 9px 16px;
-    background: #08090F;
-    border-top: 1px solid #1C1D2B;
-    font-family: var(--ls-font-mono);
-    font-size: 10.5px;
-    letter-spacing: 0.04em;
-    color: var(--ls-ink-muted);
-}
-.ls-pano-tag {
-    color: var(--ls-peach);
-    font-weight: 600;
-}
 
 /* Verified metric ticker below hero canvas */
 .ls-ticker-grid {
@@ -883,7 +834,7 @@ button[data-baseweb="tab"][aria-selected="true"] {
     }
 }
 
-/* Tablet & compact-desktop breakpoint (<= 1220px or when 272px sidebar is open) */
+/* Tablet & compact-desktop breakpoint (<= 1220px) */
 @media (max-width: 1220px) {
     .ls-nav-tag {
         display: none;
@@ -960,7 +911,6 @@ button[data-baseweb="tab"][aria-selected="true"] {
     .ls-landing-hero {
         padding: 12px 4px 8px 4px;
     }
-    .ls-podium-grid,
     .ls-champ-grid,
     .ls-footer-top {
         grid-template-columns: 1fr !important;
@@ -1038,13 +988,7 @@ button[data-baseweb="tab"][aria-selected="true"] {
     animation: lsTransBar 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
-/* ==================== BEST MODELS PODIUM & CATEGORY CHAMPIONS ==================== */
-.ls-podium-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px;
-    margin: 12px 0 14px 0;
-}
+/* Best Models Podium & Category Champions */
 .ls-podium-card {
     background: var(--ls-card);
     border: 1px solid var(--ls-border);
@@ -1287,9 +1231,6 @@ button[data-baseweb="tab"][aria-selected="true"] {
 @media (max-width: 1024px) {
     .ls-champ-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .ls-podium-grid {
-        grid-template-columns: 1fr;
     }
     .ls-footer-top {
         grid-template-columns: 1fr;

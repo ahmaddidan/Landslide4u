@@ -14,16 +14,13 @@ from app.ui.registry import (
     RECORD_BY_EXP,
     SHOWCASE_HERO_PATCHES,
     VERIFIED_BENCHMARK_RECORDS,
-    compute_macro_and_acc,
     get_runs_for_experiment,
-    load_hero_metrics_summary,
-    project_path,
 )
+from app.ui.runtime_io import load_hero_metrics_summary, project_path
 
 
 def render_model_explorer(selected_exp_key: str, checkpoint_map: dict[str, str]) -> None:
     rec = RECORD_BY_EXP[selected_exp_key]
-    macro_f1, pix_acc = compute_macro_and_acc(rec)
     is_cached = selected_exp_key in checkpoint_map
     status_dot = "ls-dot-ok" if is_cached else "ls-dot-warn"
     status_txt = f"Tersimpan lokal (s{rec['BestSeed']})" if is_cached else f"Sinkronisasi HF on-demand (s{rec['BestSeed']})"
@@ -109,7 +106,6 @@ def render_model_explorer(selected_exp_key: str, checkpoint_map: dict[str, str])
         "Visual Results Gallery",
     ])
 
-    # ---- TAB 1: OVERVIEW & HYPERPARAMETERS ----
     with tab_ov:
         c1, c2 = st.columns(2, gap="medium")
         with c1:
@@ -181,7 +177,6 @@ def render_model_explorer(selected_exp_key: str, checkpoint_map: dict[str, str])
             },
         )
 
-    # ---- TAB 2: INTERACTIVE ARCHITECTURE TREE ----
     with tab_tree:
         st.caption(
             "Klik kartu tahap di tengah atau node layer di kanan untuk melihat dimensi tensor PyTorch eksak, "
@@ -189,7 +184,6 @@ def render_model_explorer(selected_exp_key: str, checkpoint_map: dict[str, str])
         )
         render_architecture_tree(selected_exp_key, key_suffix="explorer", show_table=True)
 
-    # ---- TAB 3: PLOTLY CHARTS & EVALUATION ----
     with tab_charts:
         is_light = get_theme() == "light"
         bar_txt_ink = "#1F2430" if is_light else "#D8D8E6"
@@ -285,7 +279,6 @@ def render_model_explorer(selected_exp_key: str, checkpoint_map: dict[str, str])
             with st.expander("Kurva Training & Validation Learning (27 Run Google Colab)", expanded=False):
                 st.image(curves_path, caption="Kurva Training & Validation Loss / F1 yang terekam pada GPU Google Colab T4.", width="stretch")
 
-    # ---- TAB 4: VISUAL RESULTS GALLERY ----
     with tab_gal:
         hero_meta = load_hero_metrics_summary()
         st.caption(

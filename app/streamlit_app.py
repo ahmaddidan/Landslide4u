@@ -33,7 +33,8 @@ from app.ui.live_lab import render_live_lab
 from app.ui.loading_screen import render_page_transition, render_splash_once
 from app.ui.model_explorer import render_architecture_lab, render_model_explorer
 from app.ui.navbar import render_navbar, sync_selected_model
-from app.ui.registry import RECORD_BY_EXP, VERIFIED_BENCHMARK_RECORDS, resolve_project_checkpoints
+from app.ui.registry import RECORD_BY_EXP, VERIFIED_BENCHMARK_RECORDS
+from app.ui.runtime_io import resolve_project_checkpoints
 
 # 1. Initialize clean canonical session state (100% sidebar-free)
 all_exp_keys = [r["Experiment"] for r in VERIFIED_BENCHMARK_RECORDS]

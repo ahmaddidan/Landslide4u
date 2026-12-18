@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from app.ui.registry import load_asset_data_uri
+from app.ui.runtime_io import load_asset_data_uri
 
 NAV_ITEMS = [
     ("Home", "Home"),

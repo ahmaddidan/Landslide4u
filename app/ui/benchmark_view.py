@@ -25,8 +25,8 @@ from app.ui.registry import (
     VERIFIED_ENSEMBLE_RECORD,
     VERIFIED_WILCOXON_RECORDS,
     compute_macro_and_acc,
-    project_path,
 )
+from app.ui.runtime_io import project_path
 
 logger = logging.getLogger(__name__)
 
@@ -183,7 +183,7 @@ def _render_tradeoff_and_diagnostics(df_verified: pd.DataFrame, palette: dict) -
     """Renders 3-Seed Ranking / Pareto / Ablation Deltas alongside Confusion Matrix / 27-Run Heatmap."""
     is_light = palette["is_light"]
     lbl_ink, err_ink, bar_edge = palette["lbl_ink"], palette["err_ink"], palette["bar_edge"]
-    tl_bar, sc_bar, em_line, mk_ring = palette["tl_bar"], palette["sc_bar"], palette["em_line"], palette["mk_ring"]
+    tl_bar, em_line, mk_ring = palette["tl_bar"], palette["em_line"], palette["mk_ring"]
 
     bc1, bc2 = st.columns([1.35, 1.0], gap="medium")
     with bc1:

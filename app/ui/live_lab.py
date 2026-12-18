@@ -25,7 +25,6 @@ from app.ui.charts import (
     render_dark_image_figure,
     themed_dataframe,
 )
-from app.ui.navbar import sync_selected_model
 from app.ui.registry import (
     ALL9_CANONICAL_ORDER,
     RECORD_BY_EXP,
@@ -567,9 +566,6 @@ def _render_multipatch_gallery_mode(hero_meta: dict) -> None:
     """Mode 2: Cross-Patch Consistency Heatmap, 6-Patch Mean F1 vs Area MAE, and 2-Column Hero Gallery."""
     is_light = get_theme() == "light"
     ink = "#0F1117" if is_light else "#F5F5F7"
-    c_violet = "#6D28D9" if is_light else "#A78BFA"
-    c_peach = "#EA580C" if is_light else "#FF8A65"
-    c_em = "#047857" if is_light else "#34D399"
 
     st.html(
         """
@@ -1076,8 +1072,8 @@ def _render_head_to_head_mode(selected_exp_key: str) -> None:
             pm_i = calculate_patch_metrics(r_out["pred_mask"], gt_mask) if gt_mask is not None else None
             results_pair[slot] = (rec_i, thr_u, r_out, pm_i)
 
-    rec_a, thr_a, out_a, pm_a = results_pair["A"]
-    rec_b, thr_b, out_b, pm_b = results_pair["B"]
+    rec_a, _, out_a, pm_a = results_pair["A"]
+    rec_b, _, out_b, pm_b = results_pair["B"]
 
     if gt_mask is not None:
         d1, d2, d3, d4 = st.columns(4)

@@ -24,7 +24,7 @@ Dievaluasi secara *leak-free* pada **800 patch `TestData`** (`13.107.200` piksel
 
 | Rank | Kode | Eksperimen | Kanal | Params | Latensi (T4) | **Mean F1 ± Std** | **Macro F1** | **Pixel Acc** | **Mean IoU ± Std** | Precision ± Std | Recall ± Std | **Patch Det F1** | Best Seed (`Test F1`) |
 |---:|:---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| **★** | **ENS** | **Soft-Voting Top-3** (`E3 0.45 + E6 0.30 + E5 0.25`)\* | `14+17` | 57,64M | — | **`0.6893`** (`+Morph` **`0.6896`**) | **`0.8413`** | `98.68%` | **`0.5259`** | `0.6195` | **`0.7769`** | `0.8819` | `s42`, `t* = 0.40` |
+| **★** | **ENS** | **Soft-Voting Top-3** (`E3 0.45 + E6 0.30 + E5 0.25`)\* | `14+17` | 57,64M | ~65,0 | **`0.6893`** (`+Morph` **`0.6896`**) | **`0.8413`** | `98.68%` | **`0.5259`** | `0.6195` | **`0.7769`** | `0.8819` | `s42`, `t* = 0.40` |
 | **1** | **E3** | `e3_smp_segformer_mitb2` | `14ch` | 24,76M | 28,03 ms | **`0.6637 ± 0.0208`** | **`0.8286`** | **`98.72%`** | **`0.4970 ± 0.0235`** | `0.6597 ± 0.0102` | `0.6691 ± 0.0459` | `0.8714` | **`s42` (`0.6877`)** |
 | **2** | **E6** | `e6_smp_segformer_mitb2_spectral17` | `17ch` | 24,77M | 30,90 ms | `0.6554 ± 0.0155` | `0.8244` | **`98.72%`** | `0.4876 ± 0.0171` | `0.6645 ± 0.0149` | `0.6470 ± 0.0251` | `0.8807` | `s42` (`0.6682`) |
 | **3** | **E2** | `e2_resunet` | `14ch` | 8,12M | 6,92 ms | `0.6522 ± 0.0160` | `0.8226` | `98.62%` | `0.4841 ± 0.0176` | `0.6216 ± 0.0200` | **`0.6872 ± 0.0342`** | `0.8837` | `s2024` (`0.6672`) |
@@ -104,7 +104,7 @@ Urutan **9 checkpoint tunggal** dengan skor `TestData F1` tertinggi di seluruh 2
 - **Efek Indeks Spektral `spectral17` (`NDVI`, `NDWI`, `BSI`):**
   - Pada **`TorchGeo SSL4EO-S12` (`E4 → E7`)**, indeks spektral memberi peningkatan konsisten **`+0.0148` Mean F1** (`0.6336 → 0.6484`) dan **`+0.0160` Mean IoU** (`0.4637 → 0.4797`).
   - Pada **`ResU-Net` (`E2 → E5`)** dan **`SegFormer` (`E3 → E6`)**, rata-rata F1 piksel sedikit turun (`-0.0095` dan `-0.0083`), tetapi **`Patch Det F1` keduanya naik** (`0.8837 → 0.8918` pada `E5`; `0.8714 → 0.8807` pada `E6`), **Precision `E5` naik tajam** (`0.6216 → 0.6682`), dan varians `E6` lebih stabil (`std 0.0208 → 0.0155`).
-- **Ablasi Topografi (`A1` vs `E2`):** Menghapus `DEM & Slope` (`optical12`) menurunkan Mean F1 **`-0.0401`** (`0.6522 → 0.6121`), memperlebar varians (`std 0.0310`, tertinggi dari semua model), dan menjatuhkan `Patch Det F1` sebesar **`-0.0623`** (`0.8837 → 0.8214`) — bukti kuat bahwa informasi topografi bersifat esensial.
+- **Ablasi Topografi (`A1` vs `E2`):** Menghapus `DEM & Slope` (`optical12`) menurunkan Mean F1 **`-0.0401`** (`0.6522 → 0.6121`), memperlebar varians (`std 0.0310`, tertinggi dari semua model), dan menjatuhkan `Patch Det F1` sebesar **`-0.0623`** (`0.8837 → 0.8214`), membuktikan bahwa informasi topografi bersifat esensial.
 - **Ablasi Fungsi Loss (`A2` vs `E2`):** `BCE-only` (`0.6508 ± 0.0053`) hampir menyamai `BCE + BatchDice` (`0.6522 ± 0.0160`) dengan kestabilan 3× lebih ketat dan **Precision lebih tinggi** (`0.6651` vs `0.6216`), sementara `BCE + BatchDice` unggul jelas di **Recall** (`0.6872` vs `0.6373`) untuk menekan area longsor yang terlewat (*False Negative*).
 
 ### Uji Signifikansi Statistik (Paired Wilcoxon, `N = 536` Patch Positif `TestData`)
@@ -122,7 +122,7 @@ Membandingkan seed terbaik model referensi (`E3 s42`, global micro-pixel `F1 = 0
 | `E3` (`e3_smp_segformer_mitb2`, `s42`) | `E4` (`e4_torchgeo_ssl4eo_unet`, `s2024`) | `536` | `-0.0300` | `0.000001` | Ya |
 | `E3` (`e3_smp_segformer_mitb2`, `s42`) | `E1` (`e1_unet`, `s123`) | `536` | `+0.0002` | `0.025091` | Ya |
 
-> *Interpretasi:* **Global/Micro Pixel F1** memberi bobot proporsional terhadap luas piksel longsor — di sini `E3 s42` unggul jauh (`0.6877`) karena batas segmentasinya paling tajam pada scar longsor besar. Sebaliknya, **Mean Patch F1** pada uji Wilcoxon memberi bobot setara per patch (`536` patch positif); arsitektur CNN/`SSL4EO` dengan *skip-connection* resolusi penuh memiliki `Patch Det F1` lebih tinggi pada longsor berukuran kecil (lebih sedikit patch bernilai `0.0`), sehingga menghasilkan `Δ` bertanda negatif terhadap `E3`.
+> *Interpretasi:* **Global/Micro Pixel F1** memberi bobot proporsional terhadap luas piksel longsor; di sini `E3 s42` unggul jauh (`0.6877`) karena batas segmentasinya paling tajam pada scar longsor besar. Sebaliknya, **Mean Patch F1** pada uji Wilcoxon memberi bobot setara per patch (`536` patch positif); arsitektur CNN/`SSL4EO` dengan *skip-connection* resolusi penuh memiliki `Patch Det F1` lebih tinggi pada longsor berukuran kecil (lebih sedikit patch bernilai `0.0`), sehingga menghasilkan `Δ` bertanda negatif terhadap `E3`.
 
 ---
 
@@ -184,15 +184,14 @@ Aplikasi web dibangun dengan **Obsidian Geo-AI Dark & Scientific Paper Light Dua
 
 ---
 
-## Dokumentasi, Materi Pembelajaran & Presentasi (`docs/`)
+## Dokumentasi Teknis (`docs/`)
 
-Seluruh dokumen teknis, modul pembelajaran, slide presentasi, dan naskah pembicara tersedia langsung di folder [`docs/`](docs/) (dibangun dari hasil terverifikasi 27 run `TTA = d4_8x` dan kode sumber aktual):
+Panduan lengkap operasional, arsitektur sistem, resep CLI, dan troubleshooting tersedia langsung di folder [`docs/`](docs/) (dibangun dari hasil terverifikasi 27 run `TTA = d4_8x` dan kode sumber aktual):
 
 | Berkas | Format | Cakupan Utama |
 |---|---:|---|
-| [`Landslide4Sense_Technical_Guidebook.pdf`](docs/Landslide4Sense_Technical_Guidebook.pdf) | 13 hal. · PDF (v3.0) | Panduan teknis pengguna & developer **100% sesuai Landsense4u v3.0**: arsitektur 5 halaman bebas sidebar (`Home \| Benchmark \| Models \| Architecture \| Live Lab`), Dual-Theme *Obsidian Geo-AI* & *Scientific Paper* (WCAG 2.1 AA), *Inline Demo Control Bar* + cache `prob_map` `<50 ms`, *Forward Flow* graph, overlay ramah buta warna (Cyan/Amber/Magenta), matriks 9 YAML, skema `.pt`, resep CLI, SOP demo 3 menit, & 12 troubleshooting. |
-| [`Landslide4Sense_Learning_Material_Basic_to_Expert.pdf`](docs/Landslide4Sense_Learning_Material_Basic_to_Expert.pdf) | 12 hal. · PDF (v3.0) | Modul belajar **Basic to Expert & Bedah Kode Lengkap** untuk presentasi dosen: fisika Sentinel-2/ALOS & 52:1 *imbalance*, rumus + contoh hitung nyata TP/FP/FN, Precision, Recall, F1/Dice, IoU, Macro F1, & Paired Wilcoxon (`N = 536`), bedah 4 famili model (*From Scratch* vs *Transfer Learning*) beserta kode PyTorch *verbatim*, Hybrid Loss, D₄ TTA, **bedah mendalam Soft-Voting Ensemble (`0.6896`)**, audit 27 run & ablasi, **bedah arsitektur seluruh modul `src/`, `app/`, & `tests/`**, glosarium 12 istilah, & 12 Q&A dosen penguji. |
-| [`Landslide4Sense_Speaker_Script_and_QA.pdf`](docs/Landslide4Sense_Speaker_Script_and_QA.pdf) | 14 hal. · PDF | Panduan presenter 15 menit (plus *fast-track* 10 menit): naskah narasi lisan *verbatim* per slide dengan penunjuk visual & transisi, *runbook* Live Demo 2 menit + rencana cadangan offline, *Key Numbers Cheat Sheet* 1 halaman siap cetak, & 18 Q&A dosen penguji. |
+| [`GUIDEBOOK.md`](docs/GUIDEBOOK.md) | Markdown (v3.1) | **Panduan Teknis Native GitHub** (langsung terbaca di browser): diagram arsitektur Mermaid asiklik, inventaris modul pasca-pembersihan, instalasi & `HF_TOKEN`, skema HDF5 `.h5`, panduan 5 halaman bebas sidebar, matriks 9 YAML + Ensemble, skema `.pt`, resep CLI terverifikasi, & 12 troubleshooting. |
+| [`Landslide4Sense_Technical_Guidebook.pdf`](docs/Landslide4Sense_Technical_Guidebook.pdf) | 13 hal. · PDF (v3.1) | Edisi cetak **Technical Guidebook v3.1** bergambar lengkap (tangkapan layar `1440x900` Obsidian Geo-AI Dark & Scientific Paper Light, 5 halaman bebas sidebar, *Inline Demo Control Bar*, *Forward Flow*, resep CLI terverifikasi, runbook demo 3 menit, & 12 troubleshooting). |
 
 ---
 
@@ -211,7 +210,7 @@ Landslide4u/
 │                                 # architecture_tree.py, live_lab.py, loading_screen.py, footer.py
 ├── assets/comparisons/           # 16 figur Hero Comparison PNG + hero_metrics_summary.json
 ├── configs/                      # 9 konfigurasi YAML eksperimen (e1–e7, a1, a2)
-├── docs/                         # Guidebook PDF (v3.0), Learning Material PDF (v3.0), & Speaker Script PDF
+├── docs/                         # GUIDEBOOK.md (GitHub) & Landslide4Sense_Technical_Guidebook.pdf (v3.1)
 ├── notebooks/Train_Colab.ipynb   # Pipeline training, evaluasi, upload HF & ensemble (Colab T4)
 ├── samples/                      # 6 patch asli Landslide4Sense (.h5): 3 Valid + 3 Test
 ├── src/                          # Core ML pipeline: models/, dataset.py, losses.py, metrics.py, inference.py,
@@ -240,17 +239,23 @@ streamlit run app/streamlit_app.py
 *Checkpoint best-seed diunduh otomatis saat model dipilih dari `ahmaddidan/landslide4u-models` ke `weights/`. Jika repo Hugging Face diset gated/private, set variabel lingkungan `HF_TOKEN` (read-only).*
 
 ### 2. Training & Benchmark 9 Model (Colab / CLI)
-- **Google Colab (T4 GPU):** Buka `notebooks/Train_Colab.ipynb` melalui tab GitHub di Colab, pilih runtime **T4 GPU**, lalu jalankan notebook.
-- **CLI Lokal:**
-  ```bash
-  python src/run_experiments.py --data-dir data --output-dir outputs --seeds 42 123 2024 --tta d4_8x
-  ```
+
+#### A. Google Colab (`T4 GPU`) via [`notebooks/Train_Colab.ipynb`](notebooks/Train_Colab.ipynb)
+Buka notebook melalui tab **GitHub** di Google Colab, pilih runtime **T4 GPU**, lalu jalankan sel secara berurutan:
+1. **Setup, Dataset & Audit (Sel 1–4):** Mount Google Drive (`MyDrive/Landslide4Sense_Project`), sinkronkan kode terbaru dari GitHub, instal dependensi training (`SMP`, `timm`, `TorchGeo`), unduh dataset Zenodo (`TrainData`, `ValidData`, `TestData`) **1x** ke Drive lalu ekstrak ke SSD lokal `/content` agar I/O cepat, serta jalankan audit kualitas data.
+2. **Konfigurasi & Training Auto-Resume (Sel 5–6):** Tentukan eksperimen pada `SELECTED_CONFIGS` (`e1`–`e7`, `a1`, `a2`), atur `SEEDS` (`[42]` untuk uji cepat atau `[42, 123, 2024]` untuk benchmark penuh 27 run) dan `TTA_MODE` (`d4_4x` atau `d4_8x`), lalu jalankan `run_benchmark()`. Checkpoint (`best_model.pt`, `latest_checkpoint.pt`) dan `history.csv` tersimpan atomik ke Drive tiap epoch sehingga **aman dilanjutkan otomatis (*auto-resume*)** bila sesi Colab terputus.
+3. **Visualisasi, Upload HF & Ensemble (Sel 7–10):** Menghasilkan kurva belajar semua model, tabel uji Wilcoxon, peta error spasial + kurva threshold, opsi unggah bobot `.pt` ke Hugging Face Model Hub (memakai token *Write*), serta evaluasi **Soft-Voting Ensemble Top-3 (`E3 + E6 + E5`)** tanpa training ulang.
+
+#### B. CLI Lokal
+```bash
+python src/run_experiments.py --data-dir data --output-dir outputs --seeds 42 123 2024 --tta d4_8x
+```
 
 ### 3. Soft-Voting Ensemble & Figur Hero Comparison
 ```bash
 # Evaluasi Soft-Voting Ensemble Top-3 (tanpa training ulang)
 python src/ensemble.py \
-  --checkpoints weights/e3_smp_segformer_mitb2_s42_best.pt weights/e6_smp_segformer_mitb2_spectral17_s42_best.pt weights/e5_resunet_spectral17_s42_best.pt \
+  --checkpoints weights/e3_smp_segformer_mitb2_s42_best.pt weights/e6_smp_segformer_mitb2_spectral17_s42_best.pt weights/e5_resunet_spectral17_s123_best.pt \
   --weights 0.45 0.30 0.25 --data-dir data --tta d4_8x
 
 # Generate ulang figur Hero Comparison untuk seluruh 9 best-seed model

@@ -26,6 +26,7 @@ PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..
 if PROJECT_ROOT not in sys.path:
     sys.path.insert(0, PROJECT_ROOT)
 
+from app.ui.registry import RECORD_BY_EXP, VERIFIED_BENCHMARK_RECORDS
 from src.analysis import plot_multi_model_comparison
 from src.dataset import resolve_split_path
 from src.inference import load_model_from_checkpoint, predict_single_patch, remove_small_components
@@ -102,7 +103,6 @@ def _find_local_checkpoint(exp_key: str, best_seed: int) -> str:
 
 def resolve_project_checkpoints(records: list[dict] | None = None) -> dict[str, str]:
     if records is None:
-        from app.ui.registry import VERIFIED_BENCHMARK_RECORDS
         records = VERIFIED_BENCHMARK_RECORDS
     found = {}
     for rec in records:
@@ -154,8 +154,6 @@ def fetch_hf_checkpoint_once(exp_key: str, seed: int) -> tuple[str | None, str |
 
 
 def ensure_model_checkpoint(exp_key: str) -> tuple[str | None, str | None]:
-    from app.ui.registry import RECORD_BY_EXP
-
     rec = RECORD_BY_EXP[exp_key]
     lp = _find_local_checkpoint(exp_key, rec["BestSeed"])
     if lp:
@@ -212,8 +210,6 @@ def compute_single_prob_map_cached(
     tta_mode: str = "d4_4x",
 ) -> tuple[np.ndarray, float, dict]:
     """Caches single-model sigmoid prob_map per (exp_key, patch_sig, tta_mode) so threshold/tab changes run in <50ms."""
-    from app.ui.registry import RECORD_BY_EXP
-
     model, device, model_meta = load_model_cached(checkpoint_path)
     rec = RECORD_BY_EXP[exp_key]
     locked_thr = float(model_meta.get("optimal_threshold", rec["Threshold"]) or rec["Threshold"])
@@ -276,24 +272,6 @@ def compute_ensemble_prob_map_cached(
             torch.cuda.empty_cache()
 
     return prob_acc.astype(np.float32), member_areas, None
-
-
-def predict_soft_voting_ensemble_live(
-    raw_img_14ch: np.ndarray,
-    tta_mode: str = "d4_4x",
-    threshold: float = ENSEMBLE_THRESHOLD_TOP3,
-    min_component_pixels: int = 4,
-) -> tuple[dict | None, str | None]:
-    """Wrapper applying instant threshold + morphological filter on top of cached Top-3 Ensemble prob_map."""
-    patch_sig = compute_patch_signature(raw_img_14ch)
-    prob_acc, member_areas, err = compute_ensemble_prob_map_cached(
-        patch_sig=patch_sig, _raw_img=raw_img_14ch, tta_mode=tta_mode
-    )
-    if err or prob_acc is None:
-        return None, err or "Gagal menjalankan Soft-Voting Ensemble."
-    res = apply_threshold_and_morph(prob_acc, threshold=threshold, min_component_pixels=min_component_pixels)
-    res["member_areas"] = member_areas
-    return res, None
 
 
 def read_h5_image_and_mask(img_source, mask_source=None):
@@ -382,8 +360,6 @@ def run_sequential_hero_figure(
     min_pixels: int,
     max_cols: int = 6,
 ) -> tuple[bytes, pd.DataFrame]:
-    from app.ui.registry import RECORD_BY_EXP
-
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device.type == "cpu":
         load_model_cached.clear()

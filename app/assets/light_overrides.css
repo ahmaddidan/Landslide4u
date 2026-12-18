@@ -64,14 +64,6 @@ code {
     border-color: #D5DCE8 !important;
     box-shadow: 0 12px 32px rgba(15, 17, 23, 0.10) !important;
 }
-.ls-hero-pano-bar {
-    background: #F8F9FC !important;
-    border-top-color: #E2E5EE !important;
-    color: #52586A !important;
-}
-.ls-pano-tag {
-    color: #C2410C !important;
-}
 .ls-brand-mark {
     background-color: #F3F0FF !important;
     border-color: #C4B5FD !important;
@@ -580,7 +572,7 @@ ul[role="listbox"] li[aria-selected="true"] * {
     border-color: #6EE7B7 !important;
 }
 
-/* Inline Demo Control Bar, Popover & Guided Demo Flow Bar in Light Mode */
+/* Inline Demo Control Bar & Settings Popover in Light Mode */
 .ls-inline-spec {
     background: #F4F6FB !important;
     border-color: var(--ls-border) !important;
